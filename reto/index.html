@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RETO · Pantalla</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;color:#fff}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  video.cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+  #ini{position:fixed;inset:0;z-index:9;background:#0b0b0fee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px}
+  #ini button{font-size:26px;font-weight:900;padding:18px 40px;border:0;border-radius:16px;background:var(--c);color:#000}
+  #ini small{opacity:.6;max-width:520px;line-height:1.5}
+  #st{position:fixed;left:10px;bottom:6px;font-size:11px;opacity:.45;z-index:5}
+</style>
+<script src="config.js"></script><script src="logica.js"></script><script src="qrcode.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video class="cam" id="v" playsinline muted></video>
+<div id="ini"><h1 id="t1" style="margin:0"></h1><button id="go">INICIAR</button>
+<small>Abre la cámara y pasa a pantalla completa. Sin cámara: modo prueba con teclado → P = hay alguien · 1 / 2 = elegir desafío · Espacio = repetición.</small></div>
+<div id="st"></div>
+<script>
+const K = RETO_CONFIG, $ = id => document.getElementById(id);
+document.documentElement.style.setProperty('--c', K.color); $('t1').textContent = K.marca + ' · RETO';
+const cv = $('c'), ctx = cv.getContext('2d'), vid = $('v');
+let W = 0, H = 0, U = 1, DPR = 1;
+function resize(){ DPR = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); U = Math.min(W, H) / 100; }
+addEventListener('resize', resize); resize();
+const rgba = (a) => { const h = K.color.replace('#', ''), n = parseInt(h, 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+/* ===== sonido ===== */
+let ac = null;
+function beep(f, d = .12, type = 'sine', g = .15){ if (!ac) return; try { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = f; v.gain.value = g; v.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(v); v.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch(e){} }
+const jingle = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .2), i * 120));
+
+/* ===== loop de atracción (videos o slides generados) ===== */
+const vids = (K.videos || []).map(src => { const v = document.createElement('video'); v.src = src; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.dataset.ok = '1'; v.onerror = () => v.dataset.ok = '0'; return v; });
+let vi = 0;
+function playVid(){ const v = vids[vi]; if (!v) return; v.currentTime = 0; v.play().catch(() => {}); v.onended = () => { vi = (vi + 1) % vids.length; playVid(); }; }
+function dibujarAtraccion(t){
+  const useVid = vids.filter(v => v.dataset.ok === '1' && v.readyState > 1).length > 0 && vids[vi] && vids[vi].readyState > 1;
+  if (useVid){ const v = vids[vi], s = Math.max(W / v.videoWidth, H / v.videoHeight), dw = v.videoWidth * s, dh = v.videoHeight * s; ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh); }
+  else {
+    const si = Math.floor(t / 4.5) % K.slides.length, lt = (t % 4.5) / 4.5, sl = K.slides[si];
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0b0b0f'); g.addColorStop(1, '#1b1b26'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.rotate(-.35); for (let i = -6; i < 14; i++){ const x = ((i * 14 * U + t * 9 * U) % (W * 1.8)) - W * .3; ctx.fillStyle = i % 3 === 0 ? rgba(.9) : rgba(.08); ctx.fillRect(x, -H, i % 3 === 0 ? 2.2 * U : 6 * U, H * 3); } ctx.restore();
+    const ap = Math.min(1, lt * 6) * Math.min(1, (1 - lt) * 6); ctx.globalAlpha = ap; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.font = `900 ${Math.min(W * .13, U * 22)}px system-ui`; ctx.fillText(sl[0], W / 2, H * .38 + (1 - ap) * 4 * U);
+    ctx.fillStyle = K.color; ctx.fillText(sl[1], W / 2, H * .38 + Math.min(W * .13, U * 22) * 1.05 + (1 - ap) * 4 * U); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff'; ctx.font = `800 ${3 * U}px system-ui`; ctx.fillText(K.marca, W / 2, H * .9);
+  }
+}
+
+/* ===== cámara + pose ===== */
+let landmarker = null, camOK = false, demo = false, lastVT = -1, poseLM = null, lastSeen = 0, asp = 4 / 3, camErr = '';
+async function iniciarCamara(){
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:640, height:480}, audio:false});
+    vid.srcObject = s; await vid.play(); camOK = true;
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const m = await import(base + '/vision_bundle.mjs'); const fs = await m.FilesetResolver.forVisionTasks(base + '/wasm');
+    const opts = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate:d}, runningMode:'VIDEO', numPoses:2});
+    try { landmarker = await m.PoseLandmarker.createFromOptions(fs, opts('GPU')); } catch(e){ landmarker = await m.PoseLandmarker.createFromOptions(fs, opts('CPU')); }
+  } catch(e){ camErr = String(e && e.message || e); demo = true; }
+  $('st').textContent = landmarker ? 'Cámara + detección activas' : 'MODO PRUEBA (teclado): ' + camErr;
+}
+function leerPose(now){
+  if (!landmarker || vid.readyState < 2 || vid.currentTime === lastVT) return; lastVT = vid.currentTime; asp = vid.videoWidth / vid.videoHeight || 4 / 3;
+  const r = landmarker.detectForVideo(vid, now); const p = RETO.pickPose(r.landmarks);
+  if (p){ poseLM = p; lastSeen = now; } else if (now - lastSeen > 700) poseLM = null;
+}
+
+/* ===== estado del juego ===== */
+const squat = RETO.makeSquat(), knees = RETO.makeKnees();
+let state = 'attract', ts = 0, presentSince = 0, absentSince = 0, needLeave = false, hold = {l:0, r:0}, desafio = null, count = 0, tLeft = 0, pulse = 0, code = null, qrCanvas = null, capHit = false, fakePresent = false, msgAviso = '';
+const parts = [], bars = Array.from({length:28}, () => ({h:0, v:0}));
+const setState = (s, now) => { state = s; ts = now; };
+function presente(now){ return demo ? fakePresent : !!poseLM && now - lastSeen < 700; }
+function hoyKey(){ return 'reto_' + new Date().toISOString().slice(0, 10); }
+function premiosHoy(){ try { return +localStorage.getItem(hoyKey()) || 0; } catch(e){ return 0; } }
+function sumaPremio(){ try { localStorage.setItem(hoyKey(), premiosHoy() + 1); } catch(e){} }
+function elegir(d, now){ desafio = d; count = 0; squat.reset(); knees.reset(); setState('count', now); beep(440, .1); }
+function sumarRep(now){ count++; pulse = 1; beep(520 + count * 18, .08, 'square', .08);
+  for (let i = 0; i < 14; i++) parts.push({x:W / 2, y:H * .42, vx:(Math.random() - .5) * 30 * U / 10, vy:-Math.random() * 28 * U / 10, l:1, c:Math.random() < .5 ? K.color : '#fff', s:Math.random() * U * .9 + U * .3}); }
+function ganar(now){
+  capHit = premiosHoy() >= K.topeDiario; code = null; qrCanvas = null;
+  if (!capHit){ code = RETO.makeCode(); sumaPremio(); const url = new URL('cupon.html?c=' + code, location.href).href;
+    try { const q = qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), px = 8, c = document.createElement('canvas'); c.width = c.height = (n + 4) * px; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + 2) * px, (r + 2) * px, px, px); qrCanvas = c; } catch(e){} }
+  jingle(); for (let i = 0; i < 160; i++) parts.push({x:W / 2, y:H * .3, vx:(Math.random() - .5) * 26 * U / 5, vy:-Math.random() * 20 * U / 5, l:2 + Math.random(), c:['#fff', K.color, '#ffd60a', '#ff4fa3'][i % 4], s:Math.random() * U * .8 + U * .3, g:1});
+  setState('win', now);
+}
+function logica(now){
+  const pres = presente(now), dt = 0;
+  if (pres){ absentSince = 0; if (!presentSince) presentSince = now; } else { presentSince = 0; if (!absentSince) absentSince = now; if (needLeave && now - absentSince > 1500) needLeave = false; }
+  const hands = poseLM ? RETO.handsUp(poseLM) : {left:false, right:false};
+  switch (state){
+    case 'attract': if (pres && !needLeave && now - presentSince > 1200){ setState('invite', now); beep(660, .12); hold = {l:0, r:0}; } break;
+    case 'invite':
+      if (!pres && now - absentSince > 3000){ setState('attract', now); break; }
+      hold.l = hands.left ? hold.l + 1 : 0; hold.r = hands.right ? hold.r + 1 : 0;
+      if (hold.l > 22) elegir(K.desafios.izquierda, now); else if (hold.r > 22) elegir(K.desafios.derecha, now); break;
+    case 'count': if (now - ts > 3200){ setState('play', now); count = 0; squat.reset(); knees.reset(); beep(880, .3, 'sawtooth', .12); } break;
+    case 'play': {
+      tLeft = desafio.tiempo - (now - ts) / 1000;
+      if (poseLM){ const o = desafio.id === 'sentadillas' ? squat.update(poseLM, asp) : knees.update(poseLM); msgAviso = o.ok ? '' : 'Alejate un poco: tenemos que verte de cuerpo entero'; if (o.rep && o.count > count){ count = o.count; pulse = 1; beep(520 + count * 18, .08, 'square', .08);
+          for (let i = 0; i < 14; i++) parts.push({x:W / 2, y:H * .42, vx:(Math.random() - .5) * 6 * U / 2, vy:-Math.random() * 6 * U / 2, l:1, c:Math.random() < .5 ? K.color : '#fff', s:Math.random() * U * .9 + U * .3}); } }
+      if (count >= desafio.meta) ganar(now); else if (tLeft <= 0 || (!pres && now - absentSince > 4000)){ setState('lose', now); beep(200, .4, 'sawtooth', .12); } break; }
+    case 'win': if (now - ts > 28000){ needLeave = true; setState('attract', now); } break;
+    case 'lose': if (now - ts > 6000){ needLeave = !pres ? false : false; setState(pres ? 'invite' : 'attract', now); hold = {l:0, r:0}; } break;
+  }
+}
+
+/* ===== dibujo ===== */
+function video(){ if (!camOK || vid.readyState < 2){ ctx.fillStyle = '#12121a'; ctx.fillRect(0, 0, W, H); return {dx:0, dy:0, dw:W, dh:H}; }
+  const s = Math.max(W / vid.videoWidth, H / vid.videoHeight), dw = vid.videoWidth * s, dh = vid.videoHeight * s, dx = (W - dw) / 2, dy = (H - dh) / 2;
+  ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(vid, dx, dy, dw, dh); ctx.restore(); return {dx, dy, dw, dh}; }
+const CON = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+function esqueleto(r){ if (!poseLM) return; const P = i => ({x:W - (r.dx + poseLM[i].x * r.dw), y:r.dy + poseLM[i].y * r.dh});
+  ctx.lineCap = 'round'; ctx.lineWidth = U * .7; ctx.strokeStyle = K.color; ctx.shadowColor = K.color; ctx.shadowBlur = U * 1.4;
+  for (const [a, b] of CON){ if (poseLM[a].visibility < .4 || poseLM[b].visibility < .4) continue; const A = P(a), B = P(b); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); }
+  ctx.shadowBlur = 0; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]){ if (poseLM[i].visibility < .4) continue; const p = P(i); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, U * .55, 0, 7); ctx.fill(); } }
+function texto(t, x, y, size, col = '#fff', w = 900){ ctx.font = `${w} ${size}px system-ui`; ctx.fillStyle = col; ctx.fillText(t, x, y); }
+function oscurecer(a){ ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.fillRect(0, 0, W, H); }
+function barrasEq(now, ratio){ const n = bars.length, bw = W / n; for (let i = 0; i < n; i++){ const b = bars[i], tgt = ratio * H * .8 * (.55 + .45 * Math.abs(Math.sin(now / 420 + i * .7))) + pulse * H * .18 * Math.random();
+    b.h += (tgt - b.h) * .14; const x = i * bw; ctx.fillStyle = rgba(.16 + .35 * (b.h / H)); ctx.fillRect(x + bw * .12, H - b.h, bw * .76, b.h); } }
+function dibujar(now){
+  ctx.clearRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const t = now / 1000;
+  if (state === 'attract'){ dibujarAtraccion(t); if (presente(now) && !needLeave){ ctx.fillStyle = rgba(.25 + .2 * Math.sin(t * 6)); ctx.fillRect(0, 0, W, U); } return; }
+  const r = video(); oscurecer(state === 'play' ? .35 : .55);
+  if (state === 'invite'){ esqueleto(r);
+    texto('¿TE ANIMÁS?', W / 2, H * .16, U * 10, K.color); texto('Ganá ' + K.premio + ' ' + K.premioDetalle, W / 2, H * .27, U * 4);
+    const cols = [['izquierda', K.desafios.izquierda, hold.l, W * .25], ['derecha', K.desafios.derecha, hold.r, W * .75]];
+    for (const [side, d, h, cx] of cols){ const pr = Math.min(1, h / 22); ctx.fillStyle = rgba(.12 + pr * .4); ctx.strokeStyle = K.color; ctx.lineWidth = U * .4; ctx.beginPath(); ctx.roundRect(cx - W * .21, H * .42, W * .42, H * .3, U * 2); ctx.fill(); ctx.stroke();
+      texto(d.nombre, cx, H * .52, Math.min(W * .045, U * 6)); texto(d.meta + ' en ' + d.tiempo + ' s', cx, H * .6, U * 3.4, K.color, 700); texto('Levantá la mano ' + side, cx, H * .67, U * 2.6, '#fff', 600); }
+    texto('(la mano del lado de tu desafío)', W / 2, H * .85, U * 2.2, '#fff9', 500); }
+  else if (state === 'count'){ esqueleto(r); const n = 3 - Math.floor((now - ts) / 1000); texto(desafio.nombre, W / 2, H * .22, U * 7, K.color); if (n > 0){ const f = ((now - ts) % 1000) / 1000; ctx.globalAlpha = 1 - f * .5; texto(String(n), W / 2, H * .55, U * 40 * (1 + f * .2), '#fff'); ctx.globalAlpha = 1; } else texto('¡YA!', W / 2, H * .55, U * 30, K.color); }
+  else if (state === 'play'){ const ratio = Math.min(1, count / desafio.meta); barrasEq(now, ratio); esqueleto(r); pulse *= .9;
+    const tr = Math.max(0, tLeft / desafio.tiempo); ctx.fillStyle = '#fff3'; ctx.fillRect(0, 0, W, U * 1.6); ctx.fillStyle = tr < .25 ? '#ff4d4d' : '#fff'; ctx.fillRect(0, 0, W * tr, U * 1.6);
+    texto(desafio.nombre, W / 2, H * .1, U * 5, '#fff', 800); texto(String(count), W / 2, H * .42, U * 34 * (1 + pulse * .25), K.color); texto('de ' + desafio.meta, W / 2, H * .62, U * 5, '#fff', 700);
+    const n = desafio.meta, sw = Math.min(W * .8 / n, U * 7), tw = n * sw, x0 = (W - tw) / 2; for (let i = 0; i < n; i++){ ctx.fillStyle = i < count ? K.color : '#ffffff30'; ctx.fillRect(x0 + i * sw + sw * .08, H * .76, sw * .84, U * 3.6); }
+    texto(Math.ceil(Math.max(0, tLeft)) + ' s', W / 2, H * .9, U * 4, '#fff', 700); if (msgAviso) texto(msgAviso, W / 2, H * .96, U * 2.4, '#ffd60a', 600); }
+  else if (state === 'lose'){ texto('CASI…', W / 2, H * .38, U * 20, '#fff'); texto(count + ' de ' + desafio.meta, W / 2, H * .55, U * 6, K.color); texto('Probá de nuevo', W / 2, H * .68, U * 4, '#fff', 600); }
+  else if (state === 'win'){
+    oscurecer(.35); texto('¡LOGRADO!', W / 2, H * .13, U * 12, K.color);
+    if (code){ const qs = Math.min(W * .34, H * .52), qx = W / 2 - qs / 2, qy = H * .22; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(qx - U, qy - U, qs + 2 * U, qs + 2 * U, U); ctx.fill(); if (qrCanvas) ctx.drawImage(qrCanvas, qx, qy, qs, qs);
+      texto('Escaneá con tu celular · ' + K.premio, W / 2, qy + qs + U * 5, U * 3.6); texto(RETO.fmt(code), W / 2, qy + qs + U * 10.5, U * 4.5, K.color); texto('Quedan ' + Math.max(0, Math.ceil(28 - (now - ts) / 1000)) + ' s', W / 2, H * .96, U * 2.4, '#fff9', 600); }
+    else { texto('Los premios de hoy se agotaron', W / 2, H * .45, U * 5); texto('¡Pero lo lograste! Volvé mañana', W / 2, H * .56, U * 4, K.color, 700); } }
+  for (let i = parts.length - 1; i >= 0; i--){ const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g ? .25 : .3; p.l -= .016; if (p.l <= 0){ parts.splice(i, 1); continue; } ctx.fillStyle = p.c; ctx.globalAlpha = Math.min(1, p.l); ctx.fillRect(p.x, p.y, p.s, p.s); ctx.globalAlpha = 1; }
+}
+function loop(now){ requestAnimationFrame(loop); leerPose(now); logica(now); dibujar(now); }
+
+/* ===== teclado (modo prueba) ===== */
+addEventListener('keydown', e => { const now = performance.now();
+  if (e.code === 'KeyP'){ fakePresent = !fakePresent; demo = demo || !landmarker; }
+  else if (e.code === '1' || e.key === '1'){ if (state === 'invite') elegir(K.desafios.izquierda, now); }
+  else if (e.key === '2'){ if (state === 'invite') elegir(K.desafios.derecha, now); }
+  else if (e.code === 'Space'){ e.preventDefault(); if (state === 'play') sumarRep(now); }
+});
+$('go').onclick = async () => { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch(e){}
+  ac = new (window.AudioContext || window.webkitAudioContext)(); $('ini').style.display = 'none'; vids.forEach(v => v.load()); if (vids.length) playVid(); await iniciarCamara(); };
+requestAnimationFrame(loop);
+window.__reto = {get state(){ return state; }, setPresent(v){ fakePresent = v; demo = true; }, key(k){ dispatchEvent(Object.assign(new Event('keydown'), {key:k, code:k, preventDefault(){}})); }, get count(){ return count; }};
+</script>
+</body>
+</html>

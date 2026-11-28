@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tu cupón</title><script src="config.js"></script><script src="logica.js"></script>
+<style>body{margin:0;min-height:100vh;background:#0b0b0f;color:#fff;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.c{width:100%;max-width:380px;text-align:center;border:2px solid var(--c);border-radius:22px;padding:28px 20px;background:#15151c}
+.m{letter-spacing:.2em;font-weight:800;font-size:14px;opacity:.8}.p{font-size:64px;font-weight:900;color:var(--c);margin:14px 0 2px;line-height:1}
+.d{opacity:.8}.k{font-size:34px;font-weight:800;letter-spacing:.08em;background:#000;border:2px dashed var(--c);border-radius:12px;padding:14px 6px;margin:22px 0 10px}
+.s{font-size:13px;opacity:.65;line-height:1.5}.bad{color:#ff6b6b;font-size:22px;font-weight:800}</style></head><body>
+<div class="c" id="c"></div>
+<script>
+const K=RETO_CONFIG;document.documentElement.style.setProperty('--c',K.color);
+const code=new URLSearchParams(location.search).get('c'),v=RETO.verify(code),el=document.getElementById('c');
+if(v.ok){const f=new Date(v.expires).toLocaleString('es-AR',{dateStyle:'medium',timeStyle:'short'});
+ el.innerHTML=`<div class="m">${K.marca}</div><div class="p">${K.premio}</div><div class="d">${K.premioDetalle}</div><div class="k">${RETO.fmt(v.code)}</div><div class="s">Mostrá este cupón en caja.<br>Válido hasta ${f}.<br>Un solo uso por código.</div>`;}
+else el.innerHTML=`<div class="m">${K.marca}</div><p class="bad">${v.reason==='vencido'?'Cupón vencido':'Cupón no válido'}</p><div class="s">Volvé a jugar frente a la pantalla para conseguir uno nuevo.</div>`;
+</script></body></html>

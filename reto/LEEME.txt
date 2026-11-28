@@ -1,0 +1,6 @@
+RETO - prototipo de desafio deportivo frente a pantalla
+Subir la carpeta "reto" al repo ar-prueba. Abrir: https://elzibe-prog.github.io/ar-prueba/reto/index.html
+- config.js: marca, color, premio, tope diario, videos del loop, desafios (meta/tiempo).
+- canje.html: pagina para caja (valida y marca el cupon como usado, solo en ese dispositivo).
+- cupon.html: lo que ve el cliente al escanear el QR.
+Modo prueba sin camara: P = hay alguien, 1/2 = elegir desafio, Espacio = repeticion.

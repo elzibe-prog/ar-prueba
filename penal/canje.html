@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canje en local</title><script src="config.js"></script><script src="logica.js"></script>
+<style>body{margin:0;background:#0b0b0f;color:#fff;font-family:system-ui,sans-serif;padding:24px;max-width:460px;margin:auto}
+input{width:100%;box-sizing:border-box;font-size:26px;padding:14px;border-radius:12px;border:2px solid #444;background:#15151c;color:#fff;text-transform:uppercase;letter-spacing:.06em}
+button{width:100%;margin-top:12px;font-size:20px;font-weight:800;padding:16px;border:0;border-radius:12px;background:var(--c);color:#000}
+#r{margin-top:22px;font-size:22px;font-weight:800;padding:18px;border-radius:12px;display:none}.ok{background:#0a5a2a}.no{background:#6a1414}small{opacity:.6;display:block;margin-top:24px;line-height:1.5}</style></head><body>
+<h2>Canje de cupones</h2><input id="i" placeholder="XXXX-XXXX-XXX" autocomplete="off"><button id="b">VALIDAR Y CANJEAR</button><div id="r"></div>
+<small>Prototipo: la marca de "ya canjeado" se guarda solo en este dispositivo. En producción se registra en un servidor.</small>
+<script>
+document.documentElement.style.setProperty('--c',PENAL_CONFIG.color);
+const i=document.getElementById('i'),r=document.getElementById('r'),q=new URLSearchParams(location.search).get('c');if(q)i.value=q;
+const show=(t,ok)=>{r.style.display='block';r.className=ok?'ok':'no';r.textContent=t};
+document.getElementById('b').onclick=()=>{const v=PENAL.verify(i.value);if(!v.ok)return show(v.reason==='vencido'?'VENCIDO':'CÓDIGO NO VÁLIDO',false);
+ let u={};try{u=JSON.parse(localStorage.getItem('penal_canjeados')||'{}')}catch(e){}
+ if(u[v.code])return show('YA CANJEADO el '+new Date(u[v.code]).toLocaleString('es-AR'),false);
+ u[v.code]=Date.now();try{localStorage.setItem('penal_canjeados',JSON.stringify(u))}catch(e){}
+ show('✔ VÁLIDO · '+PENAL_CONFIG.premios[v.tier],true)};
+</script></body></html>

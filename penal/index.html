@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PENAL · Realidad aumentada</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;background:transparent}
+  body{background:#0b0b0f}
+  #contenedor{position:fixed;inset:0;z-index:0;overflow:hidden}
+  #touch{position:fixed;inset:0;z-index:5;touch-action:none}
+  .hud{position:fixed;z-index:8;pointer-events:none;text-shadow:0 2px 8px #000c}
+  #top{top:10px;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 14px}
+  #marca{font-weight:900;letter-spacing:.14em;font-size:13px;opacity:.9}
+  #balls{display:flex;gap:8px}.ball{width:22px;height:22px;border-radius:50%;border:2px solid #fff8;background:#0006}
+  .ball.gol{background:var(--c);border-color:var(--c)}.ball.no{background:#ff4d4d;border-color:#ff4d4d}
+  #msg{top:34%;left:0;right:0;text-align:center;font-size:clamp(40px,12vw,100px);font-weight:900;letter-spacing:.03em;opacity:0;transform:scale(.6);transition:all .25s}
+  #msg.on{opacity:1;transform:scale(1)}
+  #hint{bottom:calc(env(safe-area-inset-bottom) + 26px);left:0;right:0;text-align:center;font-size:18px;font-weight:700;padding:0 20px}
+  #hint small{display:block;font-weight:500;opacity:.8;font-size:13px;margin-top:4px}
+  #inicio,#panel{position:fixed;inset:0;z-index:20;background:#0b0b0fee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:22px}
+  #panel{display:none;overflow:auto;justify-content:flex-start;padding-top:36px}
+  h1{margin:0;font-size:34px;line-height:1.05}h1 b{color:var(--c)}
+  p{margin:0;max-width:420px;line-height:1.45;opacity:.85}
+  button,.btn{font:inherit;font-size:19px;font-weight:800;padding:15px 26px;border:0;border-radius:14px;background:var(--c);color:#000;cursor:pointer;text-decoration:none;display:inline-block}
+  button.sec{background:transparent;color:#fff;border:2px solid #fff6}
+  #prog{font-size:14px;opacity:.8;min-height:20px}
+  #panel input[type=text],#panel input[type=tel]{width:100%;max-width:360px;font-size:18px;padding:13px;border-radius:12px;border:2px solid #444;background:#15151c;color:#fff}
+  label.ck{max-width:360px;font-size:13px;opacity:.8;text-align:left;display:flex;gap:10px;align-items:flex-start;line-height:1.35}
+  #res{font-size:46px;font-weight:900;color:var(--c)}
+  #cupon{display:none;border:2px solid var(--c);border-radius:18px;padding:18px 22px;background:#15151c}
+  #cupon .p{font-size:46px;font-weight:900;color:var(--c)}#cupon .k{font-size:26px;font-weight:800;letter-spacing:.08em;margin:8px 0}
+</style>
+<script src="config.js"></script><script src="logica.js"></script>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+</head>
+<body>
+<div id="contenedor"></div>
+<div id="touch"></div>
+<div class="hud" id="top"><div id="marca"></div><div id="balls"></div></div>
+<div class="hud" id="msg"></div>
+<div class="hud" id="hint"></div>
+
+<div id="inicio">
+  <h1>PENAL<br><b>EN EL ARCO</b></h1>
+  <p>Apuntá la cámara al arco gigante y pateá con el dedo. Tenés <span id="nt"></span> penales.</p>
+  <button id="bAR">EMPEZAR (CÁMARA AR)</button>
+  <button id="bTest" class="sec">MODO PRUEBA SIN MARCA</button>
+  <div id="prog"></div>
+  <p style="font-size:12px;opacity:.55">Para la prueba en casa: abrí <a href="arco.jpg" style="color:#fff">arco.jpg</a> a pantalla completa en otra pantalla y apuntá el celular. Con el modo sin marca ves el arco directo, sin cámara.</p>
+</div>
+
+<div id="panel">
+  <div id="res"></div><p id="resTxt"></p>
+  <div id="form" style="display:flex;flex-direction:column;gap:12px;align-items:center;width:100%">
+    <p>Dejá tus datos y te enviamos tu cupón: <b id="premio" style="color:var(--c)"></b></p>
+    <input id="nom" type="text" placeholder="Nombre" autocomplete="name">
+    <input id="tel" type="tel" placeholder="WhatsApp (ej. 223 555 1234)" autocomplete="tel">
+    <label class="ck"><input id="ok" type="checkbox"> <span>Acepto recibir promociones y que mis datos se traten para este fin (Ley 25.326).</span></label>
+    <button id="env">RECIBIR MI CUPÓN</button>
+  </div>
+  <div id="cupon"><div class="p" id="cp"></div><div id="cd"></div><div class="k" id="ck"></div><a class="btn" id="cl" href="#" target="_blank">VER CUPÓN</a></div>
+  <button class="sec" id="again" style="display:none">JUGAR DE NUEVO</button>
+</div>
+
+<script>
+const K = PENAL_CONFIG, G = PENAL.GOAL, $ = id => document.getElementById(id);
+document.documentElement.style.setProperty('--c', K.color); $('marca').textContent = K.marca; $('nt').textContent = K.tiros;
+const IMG = {w:2212, h:1659}, PATCH = {x:.0335, y:.0043, w:720 / 2212, h:480 / 2212};
+const hud = (el, t) => $(el).innerHTML = t;
+let T3, mode = 'ar', targetOn = false, state = 'init', tiros = 0, goles = 0, results = [], world = null, shot = null, mgTimer = 0, sceneEl = null;
+
+/* ================= ESCENA ================= */
+function crearMundo(){
+  T3 = AFRAME.THREE; const W = {g:new T3.Group()}; const TL = new T3.TextureLoader();
+  const tex = u => { const t = TL.load(u); t.colorSpace = T3.SRGBColorSpace; return t; };
+  if (mode === 'test'){ const f = new T3.Mesh(new T3.PlaneGeometry(1, IMG.h / IMG.w), new T3.MeshBasicMaterial({map:tex('arco.jpg')})); f.renderOrder = 0; W.g.add(f); }
+  const p = new T3.Mesh(new T3.PlaneGeometry(PATCH.w, PATCH.h), new T3.MeshBasicMaterial({map:tex('parche.png'), transparent:true, depthWrite:false, depthTest:false}));
+  p.position.set(PATCH.x, PATCH.y, .001); p.renderOrder = 1; W.g.add(p);
+  W.g.add(new T3.AmbientLight(0xffffff, 1.4)); const dl = new T3.DirectionalLight(0xffffff, 1.6); dl.position.set(.3, .8, 1); W.g.add(dl);
+  /* punto penal */
+  const spot = new T3.Mesh(new T3.RingGeometry(.018, .028, 32), new T3.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.9, depthTest:false})); spot.rotation.x = -Math.PI / 2; spot.position.set(G.cx, G.G + .001, K.distanciaPenal); spot.renderOrder = 2; W.g.add(spot); W.spot = spot;
+  /* pelota */
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#1a1a1a';
+  for (const [a, b] of [[30, 30], [95, 64], [160, 30], [225, 64], [30, 100], [160, 100], [128, 8], [128, 120]]){ x.beginPath(); x.arc(a, b, 15, 0, 7); x.fill(); }
+  const bt = new T3.CanvasTexture(c); bt.colorSpace = T3.SRGBColorSpace; W.R = .03;
+  W.ball = new T3.Mesh(new T3.SphereGeometry(W.R, 24, 16), new T3.MeshLambertMaterial({map:bt})); W.ball.renderOrder = 4; W.g.add(W.ball);
+  W.shadow = new T3.Mesh(new T3.CircleGeometry(W.R * 1.2, 20), new T3.MeshBasicMaterial({color:0, transparent:true, opacity:.35, depthTest:false})); W.shadow.rotation.x = -Math.PI / 2; W.shadow.renderOrder = 3; W.g.add(W.shadow);
+  /* arquero */
+  const kit = new T3.MeshLambertMaterial({color:0xff5a1f}), dark = new T3.MeshLambertMaterial({color:0x1d1d28}), skin = new T3.MeshLambertMaterial({color:0xe9bd98}), glove = new T3.MeshLambertMaterial({color:0xc6ff00});
+  const mk = (geo, m, x, y, z = 0, par) => { const o = new T3.Mesh(geo, m); o.position.set(x, y, z); o.renderOrder = 5; par.add(o); return o; };
+  W.kw = new T3.Group(); W.ki = new T3.Group(); W.ki.position.y = -.07; W.kw.add(W.ki);
+  mk(new T3.BoxGeometry(.055, .065, .024), kit, 0, .085, 0, W.ki); mk(new T3.BoxGeometry(.055, .03, .024), dark, 0, .04, 0, W.ki);
+  for (const s of [-1, 1]) mk(new T3.BoxGeometry(.02, .045, .02), kit, s * .014, .0225, 0, W.ki);
+  mk(new T3.SphereGeometry(.02, 14, 10), skin, 0, .13, 0, W.ki); W.arms = [];
+  for (const s of [-1, 1]){ const a = new T3.Group(); a.position.set(s * .034, .108, 0); W.ki.add(a); mk(new T3.BoxGeometry(.018, .07, .018), kit, 0, .035, 0, a); mk(new T3.SphereGeometry(.016, 10, 8), glove, 0, .075, 0, a); a.rotation.z = -s * 2.1; a.userData.s = s; W.arms.push(a); }
+  W.g.add(W.kw); W.ring = new T3.Mesh(new T3.RingGeometry(.9, 1, 32), new T3.MeshBasicMaterial({color:0xc6ff00, transparent:true, opacity:0, depthTest:false})); W.ring.renderOrder = 6; W.g.add(W.ring);
+  return W;
+}
+function reiniciarTiro(){ const k = PENAL.keeperPos(1); world.kw.position.set(k.x, k.y, .004); world.kw.rotation.z = 0; world.ball.position.set(G.cx, G.G + world.R, K.distanciaPenal); world.ball.rotation.set(0, 0, 0); world.ring.material.opacity = 0; shot = null; }
+
+AFRAME.registerComponent('juego', {
+  init(){ const el = this.el; sceneEl = el; el.addEventListener('loaded', () => {
+    world = crearMundo();
+    if (mode === 'ar'){ const tgt = document.getElementById('tgt'); tgt.object3D.add(world.g);
+      tgt.addEventListener('targetFound', () => { targetOn = true; if (state === 'buscando'){ state = 'listo'; actualizarHint(); } else actualizarHint(); });
+      tgt.addEventListener('targetLost', () => { targetOn = false; actualizarHint(); });
+      el.addEventListener('arError', () => { hud('hint', 'No se pudo abrir la cámara. Revisá los permisos o usá el modo prueba.'); }); }
+    else { const cam = document.querySelector('a-camera'), fov = cam.getObject3D('camera').fov || 80, asp = innerWidth / innerHeight, tf = Math.tan(fov * Math.PI / 360);
+      const d = Math.max(.54 / (tf * asp), (IMG.h / IMG.w) * .54 / tf) * 1.0; world.g.position.set(0, 0, -d); cam.object3D.add(world.g); targetOn = true; state = 'listo'; actualizarHint(); }
+    reiniciarTiro(); });
+  },
+  tick(t, dt){ if (!world) return; actualizar(Math.min(.05, dt / 1000)); }
+});
+
+/* ================= JUEGO ================= */
+function actualizarHint(){
+  if (state === 'buscando' || (mode === 'ar' && !targetOn && state === 'listo')) hud('hint', 'Apuntá la cámara al arco<small>Mostrá toda la imagen del arco en pantalla</small>');
+  else if (state === 'listo') hud('hint', 'Deslizá el dedo hacia arriba para patear<small>Más largo = más alto · más rápido = más fuerte · inclinado = al palo</small>'); else if (state !== 'vuelo' && state !== 'resultado') hud('hint', '');
+  if (state === 'vuelo' || state === 'resultado') hud('hint', '');
+}
+function pintarBolas(){ $('balls').innerHTML = Array.from({length:K.tiros}, (_, i) => `<div class="ball ${results[i] === 'gol' ? 'gol' : results[i] ? 'no' : ''}"></div>`).join(''); }
+function mensaje(t){ const m = $('msg'); m.textContent = t; m.classList.add('on'); clearTimeout(mgTimer); mgTimer = setTimeout(() => m.classList.remove('on'), 1600); }
+function patear(a){
+  const g = world.ball.position, P0 = {x:g.x, y:g.y, z:g.z}, T = a.T, GR = 1.8, zone = PENAL.pickZone();
+  shot = {t:0, T, zone, P0, v:{x:(a.aimX - P0.x) / T, y:(a.aimY - P0.y + .5 * GR * T * T) / T, z:(0 - P0.z) / T}, aim:a, res:PENAL.resolve(a.aimX, a.aimY, zone), phase:'vuelo', GR, spin:(Math.random() - .5) * 14};
+  state = 'vuelo'; actualizarHint(); results.length = tiros;
+}
+function actualizar(dt){
+  world.spot.visible = state !== 'vuelo' && state !== 'resultado';
+  if (state === 'listo'){ world.ball.rotation.y += dt * .6; const s = Math.sin(performance.now() / 300); world.arms.forEach(a => a.rotation.z = -a.userData.s * (2.1 + .08 * s)); }
+  if (shot){ const s = shot; s.t += dt; const GR = s.GR, b = world.ball;
+    if (s.phase === 'vuelo'){ const t = Math.min(s.t, s.T); b.position.set(s.P0.x + s.v.x * t, s.P0.y + s.v.y * t - .5 * GR * t * t, s.P0.z + s.v.z * t);
+      const pr = Math.min(1, s.t / (s.T * .55)), k = PENAL.keeperPos(s.zone), e = 1 - (1 - pr) ** 3, dir = s.zone === 0 ? -1 : s.zone === 2 ? 1 : 0;
+      world.kw.position.set(PENAL.GOAL.cx + (k.x - PENAL.GOAL.cx) * e, k.y + (dir === 0 ? .03 * Math.sin(pr * Math.PI) : .02 * Math.sin(pr * Math.PI)), .004); world.kw.rotation.z = -dir * e * 1.1;
+      if (s.t >= s.T){ s.phase = 'despues'; s.t0 = s.t; s.p = {x:b.position.x, y:b.position.y, z:0}; const v = s.v;
+        if (s.res === 'gol'){ s.w = {x:v.x * .15, y:-.1, z:-.35}; mostrarImpacto(s.p.x, s.p.y); }
+        else if (s.res === 'atajo'){ s.w = {x:-v.x * .5 + (Math.random() - .5) * .4, y:.35, z:.7}; mostrarImpacto(s.p.x, s.p.y, 0xffffff); }
+        else if (s.res === 'palo'){ s.w = {x:-v.x * .6, y:.25, z:.8}; mostrarImpacto(s.p.x, s.p.y, 0xffd60a); }
+        else s.w = {x:v.x * .5, y:v.y - GR * s.T, z:-.6};
+        const msg = {gol:'¡GOOOL!', atajo:'¡ATAJÓ!', palo:'¡AL PALO!', afuera:'¡AFUERA!'}[s.res]; mensaje(msg); }
+    } else { const t = s.t - s.t0; b.position.x = s.p.x + s.w.x * t; b.position.z = s.p.z + s.w.z * t * (s.res === 'gol' ? Math.max(0, 1 - t * 2.4) : 1);
+      b.position.y = Math.max(G.G + world.R, s.p.y + s.w.y * t - .5 * GR * t * t); if (s.res === 'gol') b.position.z = Math.max(-.14, b.position.z);
+      if (s.t - s.t0 > 1.9){ cerrarTiro(); } }
+    b.rotation.x += dt * s.spin; b.rotation.z += dt * s.spin * .6;
+    world.shadow.position.set(b.position.x, G.G + .0015, b.position.z); world.shadow.material.opacity = Math.max(0, .35 - (b.position.y - G.G) * 1.4); }
+  else world.shadow.position.set(world.ball.position.x, G.G + .0015, world.ball.position.z);
+  if (world.ring.material.opacity > 0){ const r = world.ring; r.scale.multiplyScalar(1 + dt * 5); r.material.opacity = Math.max(0, r.material.opacity - dt * 1.6); }
+}
+function mostrarImpacto(x, y, col = 0xc6ff00){ const r = world.ring; r.position.set(x, y, .006); r.scale.setScalar(.02); r.material.color.setHex(col); r.material.opacity = .9; }
+function cerrarTiro(){ const res = shot.res; results[tiros] = res; if (res === 'gol') goles++; tiros++; pintarBolas(); state = 'resultado';
+  setTimeout(() => { if (tiros >= K.tiros) fin(); else { reiniciarTiro(); state = 'listo'; actualizarHint(); } }, 250); shot = null; }
+
+/* ================= entrada del dedo ================= */
+let down = null; const tz = $('touch');
+tz.addEventListener('pointerdown', e => { if (state === 'listo' && targetOn) down = {x:e.clientX, y:e.clientY, t:performance.now()}; });
+tz.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; const a = PENAL.swipeToAim(e.clientX - d.x, e.clientY - d.y, performance.now() - d.t, innerWidth, innerHeight); if (a) patear(a); });
+tz.addEventListener('pointercancel', () => down = null);
+
+/* ================= fin y registro ================= */
+function fin(){ state = 'fin'; $('panel').style.display = 'flex'; $('res').textContent = goles + ' de ' + K.tiros;
+  $('resTxt').textContent = goles === K.tiros ? '¡Pleno! Sos una máquina.' : goles ? '¡Buen partido!' : 'Otra vez será.'; $('premio').textContent = K.premios[goles] + ' ' + K.premioDetalle; $('form').style.display = 'flex'; $('cupon').style.display = 'none'; $('again').style.display = 'none'; }
+$('env').onclick = () => { const nom = $('nom').value.trim(), tel = $('tel').value.replace(/\D/g, '');
+  if (nom.length < 2 || tel.length < 8) return alert('Completá tu nombre y WhatsApp.'); if (!$('ok').checked) return alert('Tenés que aceptar para recibir el cupón.');
+  const code = PENAL.makeCode(goles), lead = {nombre:nom, whatsapp:tel, goles, codigo:code, fecha:new Date().toISOString()};
+  try { const arr = JSON.parse(localStorage.getItem('penal_leads') || '[]'); arr.push(lead); localStorage.setItem('penal_leads', JSON.stringify(arr)); } catch(e){}
+  if (K.endpoint) try { fetch(K.endpoint, {method:'POST', mode:'no-cors', body:JSON.stringify(lead)}); } catch(e){}
+  $('form').style.display = 'none'; $('cupon').style.display = 'block'; $('cp').textContent = K.premios[goles]; $('cd').textContent = K.premioDetalle; $('ck').textContent = PENAL.fmt(code);
+  $('cl').href = new URL('cupon.html?c=' + code, location.href).href; $('again').style.display = 'inline-block'; };
+$('again').onclick = () => { $('panel').style.display = 'none'; tiros = goles = 0; results = []; pintarBolas(); reiniciarTiro(); state = (mode === 'ar' && !targetOn) ? 'buscando' : 'listo'; actualizarHint(); };
+
+/* ================= arranque ================= */
+const ESC = 'embedded color-space="sRGB" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" juego';
+function montar(extra, camPos){ $('contenedor').innerHTML = `<a-scene ${extra} ${ESC}><a-camera position="0 0 0" look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>${camPos || ''}</a-scene>`; }
+function empezar(){ $('inicio').style.display = 'none'; pintarBolas(); }
+$('bTest').onclick = () => { mode = 'test'; montar('background="color: #1a1d2a"'); empezar(); state = 'init'; };
+$('bAR').onclick = async () => {
+  mode = 'ar'; $('bAR').disabled = $('bTest').disabled = true; const pr = $('prog');
+  try {
+    if (typeof MINDAR === 'undefined') throw new Error('No cargó MindAR (revisá internet).');
+    pr.textContent = 'Preparando la marca del arco… (la primera vez tarda un poco)';
+    const img = new Image(); img.src = 'arco_target.jpg'; await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('No se encontró arco_target.jpg')); });
+    const comp = new MINDAR.IMAGE.Compiler(); await comp.compileImageTargets([img], p => pr.textContent = 'Preparando la marca del arco… ' + Math.round(p) + '%');
+    const buf = await comp.exportData(), url = URL.createObjectURL(new Blob([buf]));
+    montar(`mindar-image="imageTargetSrc: ${url}; autoStart: true; uiLoading: no; uiScanning: no; uiError: no; missTolerance: 5; warmupTolerance: 3"`, '<a-entity id="tgt" mindar-image-target="targetIndex: 0"></a-entity>');
+    state = 'buscando'; empezar(); actualizarHint();
+  } catch(e){ pr.textContent = 'Error: ' + (e.message || e) + ' · podés usar el modo prueba.'; $('bAR').disabled = $('bTest').disabled = false; }
+};
+window.__penal = {get state(){ return state; }, get goles(){ return goles; }, get tiros(){ return tiros; }, swipe(dx, dy, ms){ const a = PENAL.swipeToAim(dx, dy, ms, innerWidth, innerHeight); if (a) patear(a); return a; }};
+pintarBolas();
+</script>
+</body>
+</html>

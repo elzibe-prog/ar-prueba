@@ -1,0 +1,8 @@
+PENAL - prototipo de realidad aumentada sobre el arco
+1) Subir la carpeta "penal" al repo ar-prueba.
+2) Abrir https://elzibe-prog.github.io/ar-prueba/penal/index.html en el celular.
+3) "Modo prueba sin marca": ves el arco (foto) directo y pateas con el dedo. No usa camara.
+4) "Empezar (camara AR)": abrir arco.jpg a pantalla completa en otra pantalla, apuntar el celular. La primera vez prepara la marca (unos segundos).
+config.js: marca, color, premios por goles, tiros, vigencia, endpoint de registro, distancia del penal.
+cupon.html: lo que ve el cliente. canje.html: validacion en el local.
+Nota: el fondo que reemplaza a la silueta del arquero es provisorio (armado con recortes de la foto).

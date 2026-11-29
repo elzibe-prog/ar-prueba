@@ -1,0 +1,7 @@
+MOTO - plano de ingenieria en realidad aumentada (Svartpilen 200)
+1) Subir la carpeta "moto" al repo ar-prueba y abrir https://elzibe-prog.github.io/ar-prueba/moto/index.html en el celular.
+2) Imprimir marcadores_y_guia.pdf al 100% (verificar la regla de 100 mm). Pagina 1 = guia de pegado; paginas 2-4 = marcadores 0-5.
+3) Pegar los marcadores en el lado IZQUIERDO de la moto, medir X (hacia atras desde el centro de la rueda delantera) y H (altura desde el suelo) y cargarlos con el boton del engranaje.
+4) "Ver demo sin camara" muestra el plano sin necesidad de marcadores.
+config.js: titulo, colores, tamano del marcador, WhatsApp del asesor, endpoint de registros.
+bike.js: geometria y datos del plano (generado). Datos de fichas publicas: verificar con la ficha oficial.

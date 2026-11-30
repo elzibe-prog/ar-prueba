@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family
 #panel{flex:0 0 auto;height:36%;max-height:340px;background:var(--pan);border-top:1px solid #1d4a63;padding:12px 16px 16px;overflow:auto;position:relative;z-index:5}
 @media (min-width:900px) and (min-aspect-ratio:1/1){
  #app{flex-direction:row}
- #panel{height:auto;max-height:none;width:360px;border-top:0;border-left:1px solid #1d4a63}
+ #panel{height:auto;max-height:none;width:360px;border-top:0;border-left:1px solid #1d4a63;padding-top:46px}
 }
 #top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;z-index:4;pointer-events:none;flex-wrap:wrap}
 #top .brand{font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--line);text-shadow:0 0 12px rgba(110,231,255,.5)}
@@ -113,7 +113,8 @@ th{background:rgba(110,231,255,.1);color:var(--line)}
  <h1>Cómo funciona en AR</h1>
  <p style="color:var(--mut);margin:0">Lo que estás viendo es la <b>versión 1</b>: un modelo 3D que se toca y se gira en pantalla. La versión AR hace lo mismo, pero <b>sobre el auto real</b>, usando la cámara del iPad o del celular.</p>
 
- <h3>1 · La escena: auto real, marcadores y tablet</h3>
+ <h3>1 · La escena en vivo: probá la interacción</h3>
+ <p style="color:var(--mut);margin:0 0 8px">Tocá un marcador ①②③ o mové la distancia: así responde el plano cuando alguien se acerca a cada zona del auto.</p>
  <div class="card">
  <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
   <defs>
@@ -125,27 +126,26 @@ th{background:rgba(110,231,255,.1);color:var(--line)}
   <path d="M178 168 Q205 134 240 130 L292 130 L292 168 Z M302 130 L348 130 Q372 136 392 168 L302 168 Z" fill="none" stroke="#6ee7ff" stroke-width="1.2"/>
   <circle cx="130" cy="236" r="26" fill="#04121f" stroke="#6ee7ff" stroke-width="2"/><circle cx="130" cy="236" r="12" fill="none" stroke="#6ee7ff"/>
   <circle cx="432" cy="236" r="26" fill="#04121f" stroke="#6ee7ff" stroke-width="2"/><circle cx="432" cy="236" r="12" fill="none" stroke="#6ee7ff"/>
-  <rect x="448" y="176" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
-  <rect x="262" y="178" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
-  <rect x="82" y="190" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
+  <rect class="mk" data-m="0" x="448" y="176" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2" style="cursor:pointer"/>
+  <rect class="mk" data-m="1" x="262" y="178" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2" style="cursor:pointer"/>
+  <rect class="mk" data-m="2" x="82" y="190" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2" style="cursor:pointer"/>
   <g fill="#ffd23f" font-size="13" font-weight="700"><text x="456" y="170">①</text><text x="270" y="172">②</text><text x="90" y="184">③</text></g>
   <g stroke="#46ffa8" stroke-width="1.4" fill="none"><path d="M262 120 Q262 110 275 104 L300 104 Q313 110 313 120"/><path d="M180 120 L250 120" stroke-dasharray="3 3"/></g>
-  <rect x="190" y="38" width="190" height="44" rx="10" fill="rgba(70,255,168,.12)" stroke="#46ffa8"/>
-  <text x="285" y="58" fill="#46ffa8" font-size="12" font-weight="700" text-anchor="middle">Viajás a Buenos Aires</text>
-  <text x="285" y="74" fill="#46ffa8" font-size="12" text-anchor="middle">con 1/4 de tanque (ejemplo)</text>
-  <path d="M285 82 L285 118" stroke="#46ffa8" stroke-dasharray="3 3"/>
+  <rect id="cbox" x="170" y="30" width="230" height="52" rx="10" fill="rgba(70,255,168,.12)" stroke="#46ffa8"/>
+  <text id="ct1" x="285" y="52" fill="#46ffa8" font-size="13" font-weight="700" text-anchor="middle">Tocá un marcador</text>
+  <text id="ct2" x="285" y="70" fill="#46ffa8" font-size="11.5" text-anchor="middle">o acercate al auto</text>
+  <path id="cl" d="M285 82 L285 118" stroke="#46ffa8" stroke-dasharray="3 3" fill="none"/>
   <circle cx="620" cy="116" r="15" fill="none" stroke="#d8f3ff" stroke-width="2"/>
   <path d="M620 131 L620 196 M620 150 L588 170 M620 196 L606 248 M620 196 L636 248" stroke="#d8f3ff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <g transform="rotate(-12 584 168)"><rect x="560" y="140" width="46" height="64" rx="5" fill="#04121f" stroke="#ffd23f" stroke-width="2"/>
-   <path d="M566 190 L566 176 L574 168 L592 168 L600 178 L600 190 Z" fill="none" stroke="#6ee7ff" stroke-width="1"/></g>
-  <g stroke="#ffd23f" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ar)">
-   <path d="M562 160 L482 192"/><path d="M562 166 L292 196"/>
-  </g>
+  <g id="per" transform="translate(0,0)"><g transform="rotate(-12 584 168)"><rect x="560" y="140" width="46" height="64" rx="5" fill="#04121f" stroke="#ffd23f" stroke-width="2"/>
+   <path d="M566 190 L566 176 L574 168 L592 168 L600 178 L600 190 Z" fill="none" stroke="#6ee7ff" stroke-width="1"/></g></g>
+  <path id="lnk" d="M562 160 L482 192" stroke="#ffd23f" stroke-width="1.8" stroke-dasharray="5 4" fill="none" marker-end="url(#ar)"/>
   <text x="560" y="276" fill="#d8f3ff" font-size="12" text-anchor="middle">Persona con iPad / celular</text>
   <text x="560" y="292" fill="#7fa6b8" font-size="11" text-anchor="middle">a 1–3 m del auto</text>
   <text x="40" y="276" fill="#ffd23f" font-size="12">① ② ③ marcadores de posición (15–25 cm)</text>
   <text x="40" y="294" fill="#7fa6b8" font-size="11">La cámara los ve, calcula dónde está el auto y alinea el plano 3D encima.</text>
  </svg>
+ <div style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:13px"><span>Distancia</span><input id="dist" type="range" min="1" max="3" step="0.5" value="2" style="flex:1"><b id="dv" style="color:var(--acc);min-width:44px">2 m</b></div>
  <div class="cap">Boceto explicativo. Los marcadores son cuadrados impresos con un patrón único; cada uno le dice al sistema “acá está esta parte del auto”.</div>
  </div>
 
@@ -158,48 +158,9 @@ th{background:rgba(110,231,255,.1);color:var(--line)}
   <li><div><b>Cierre:</b> botón para dejar los datos y recibir información y promociones (opcional, a definir con el cliente).</div></li>
  </ol>
 
- <h3>3 · Interacción con iPad o móvil</h3>
- <div class="g3">
-  <div class="card"><svg viewBox="0 0 200 110"><circle cx="100" cy="55" r="16" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><path d="M60 55 L40 55 M60 55 L50 47 M60 55 L50 63 M140 55 L160 55 M140 55 L150 47 M140 55 L150 63" stroke="#6ee7ff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Girá</b><div class="cap">1 dedo: rotar el modelo (versión 1) o mover el punto de vista.</div></div>
-  <div class="card"><svg viewBox="0 0 200 110"><circle cx="80" cy="70" r="12" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><circle cx="125" cy="40" r="12" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><path d="M92 62 L108 50 M68 78 L58 86 M137 32 L147 24" stroke="#6ee7ff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Pellizcá</b><div class="cap">2 dedos: acercar o alejar para ver el detalle.</div></div>
-  <div class="card"><svg viewBox="0 0 200 110"><circle cx="100" cy="55" r="10" fill="#ffd23f"/><circle cx="100" cy="55" r="22" fill="none" stroke="#ffd23f" stroke-opacity=".6" stroke-width="2"/><circle cx="100" cy="55" r="36" fill="none" stroke="#ffd23f" stroke-opacity=".3" stroke-width="2"/></svg><b>Tocá un punto</b><div class="cap">Los círculos amarillos abren el mensaje y el dato de esa zona.</div></div>
- </div>
-
- <h3>4 · Marcadores sin pegar nada en la pintura</h3>
- <div class="card">
- <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
-  <rect x="270" y="30" width="180" height="170" rx="46" fill="rgba(110,231,255,.07)" stroke="#6ee7ff" stroke-width="2"/>
-  <rect x="318" y="62" width="84" height="40" rx="12" fill="none" stroke="#6ee7ff"/><rect x="310" y="118" width="100" height="56" rx="10" fill="none" stroke="#6ee7ff" stroke-opacity=".6"/>
-  <g stroke="#ffd23f" stroke-width="2" fill="url(#chk)"><rect x="214" y="22" width="40" height="40"/><rect x="466" y="22" width="40" height="40"/><rect x="214" y="168" width="40" height="40"/><rect x="466" y="168" width="40" height="40"/></g>
-  <text x="360" y="120" fill="#6ee7ff" font-size="12" text-anchor="middle">AUTO (vista desde arriba)</text>
-  <text x="40" y="60" fill="#d8f3ff" font-size="13">Alfombras o placas en el piso,</text><text x="40" y="78" fill="#d8f3ff" font-size="13">alrededor del auto</text>
-  <text x="40" y="110" fill="#7fa6b8" font-size="12">No se pega nada en la carrocería.</text>
-  <text x="530" y="60" fill="#d8f3ff" font-size="13">Para exhibir en la calle o</text><text x="530" y="78" fill="#d8f3ff" font-size="13">en una concesionaria.</text>
-  <text x="530" y="110" fill="#7fa6b8" font-size="12">Se arman y se llevan.</text>
- </svg>
- <div class="cap">Opción recomendada para autos del cliente: una plataforma de marcadores en el piso. Con autos de prueba propios sí se pueden pegar marcadores removibles.</div>
- </div>
-
- <h3>5 · Versiones del prototipo</h3>
- <div class="tw"><table>
-  <tr><th>Versión</th><th>Qué hace</th><th>Qué necesita</th></tr>
-  <tr><td><b>V1 · Sin cámara</b><br>(esta pantalla)</td><td>Modelo 3D tipo plano que se gira y se toca. Zonas con mensajes, recorrido, interior, mecánica y flujo híbrido.</td><td>Nada que instalar. Se abre con un link o QR.</td></tr>
-  <tr><td><b>V2 · AR con marcadores</b></td><td>El plano se alinea sobre el auto real usando marcadores. Perspectiva correcta al caminar alrededor.</td><td>Marcadores impresos (15–25 cm) o plataforma de piso. Modelo 3D del auto.</td></tr>
-  <tr><td><b>V3 · AR sin marcadores</b></td><td>La app reconoce el auto por su forma y la experiencia es más fluida.</td><td>App nativa, modelo CAD/3D del fabricante, licencias y más desarrollo.</td></tr>
- </table></div>
-
- <h3>6 · Qué necesitamos de SOUEAST</h3>
- <ul>
-  <li>Modelo 3D / CAD del S06 (o permiso para modelarlo con medidas oficiales).</li>
-  <li>Ficha técnica híbrida oficial: potencia, batería, consumo, autonomía, baúl, seguridad.</li>
-  <li>Mensajes aprobados (por ejemplo, el de “1/4 de tanque a Buenos Aires” debe respaldarse con un dato oficial).</li>
-  <li>Logo y manual de marca, con autorización de uso.</li>
-  <li>Dónde se hará la activación: lugar, medidas, luz, internet.</li>
- </ul>
  <p class="cap">Este prototipo usa un SUV genérico y datos de ejemplo (“XX”). El dibujo es esquemático, no un plano de fábrica.</p>
 </div></div>
 
-<div id="wm"></div>
 <div id="wmb">FATA STUDIO</div>
 
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
@@ -208,8 +169,6 @@ import * as THREE from 'three';
 import {OrbitControls} from './addons/OrbitControls.js';
 
 /* ---------- marca de agua ---------- */
-const svgWM = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='150'><text x='130' y='80' font-family='Arial,sans-serif' font-weight='900' font-size='26' letter-spacing='6' fill='white' text-anchor='middle' transform='rotate(-24 130 75)'>FATA STUDIO</text></svg>";
-document.getElementById('wm').style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svgWM) + '")';
 
 /* ---------- datos ---------- */
 const L = 4.616, H = 1.690, WB = 2.720, R = 0.36, AX = WB / 2, TZ = 0.78;
@@ -610,11 +569,8 @@ document.getElementById('bFoto').addEventListener('click', async () => {
   const g = o.getContext('2d');
   const gr = g.createRadialGradient(w / 2, h * .6, 0, w / 2, h * .6, Math.max(w, h) * .7); gr.addColorStop(0, '#0a2a44'); gr.addColorStop(1, '#04121f');
   g.fillStyle = gr; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0);
-  g.save(); g.globalAlpha = .22; g.fillStyle = '#fff'; g.font = '900 ' + Math.round(w / 14) + 'px Arial'; g.textAlign = 'center';
-  g.translate(w / 2, h / 2); g.rotate(-.42);
-  for (let y = -h; y < h; y += w / 5) for (let x = -w; x < w; x += w / 2.2) g.fillText('FATA STUDIO', x + (y / (w / 5) % 2 ? w / 4 : 0), y);
-  g.restore();
-  g.fillStyle = '#6ee7ff'; g.font = '700 ' + Math.round(w / 38) + 'px Arial'; g.fillText('SOUEAST · SUV HÍBRIDO · PROTOTIPO', w * .03 + g.measureText('SOUEAST · SUV HÍBRIDO · PROTOTIPO').width / 2, h * .06);
+  g.fillStyle = '#fff'; g.font = '900 ' + Math.round(w / 40) + 'px Arial'; g.textAlign = 'right'; g.fillText('F A T A   S T U D I O', w - w * .03, h * .06); g.textAlign = 'left';
+  g.fillStyle = '#6ee7ff'; g.font = '700 ' + Math.round(w / 38) + 'px Arial'; g.fillText('SOUEAST · SUV HÍBRIDO · PROTOTIPO', w * .03, h * .06);
   o.toBlob(async b => {
     const f = new File([b], 'soueast-fata.png', {type: 'image/png'});
     try { if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'SOUEAST · FATA STUDIO'}); return; } } catch (e) {}
@@ -681,6 +637,33 @@ function tick() {
   requestAnimationFrame(tick);
 }
 tick();
+
+/* ---------- demo AR en vivo (boceto del modal) ---------- */
+(function () {
+  const M = [
+    {x: 461, y: 189, a: 'Motor híbrido', b: 'Dos motores trabajando juntos (ejemplo)'},
+    {x: 275, y: 191, a: 'Batería de alto voltaje', b: 'Guarda la energía al frenar (ejemplo)'},
+    {x: 95, y: 203, a: 'Tanque y autonomía', b: 'Viajás a Buenos Aires con 1/4 de tanque'}
+  ];
+  const mk = [...document.querySelectorAll('.mk')], ln = document.getElementById('lnk'), cl = document.getElementById('cl');
+  const t1 = document.getElementById('ct1'), t2 = document.getElementById('ct2'), per = document.getElementById('per');
+  const dist = document.getElementById('dist'), dv = document.getElementById('dv');
+  let cur = -1;
+  function upd() {
+    const d = +dist.value; dv.textContent = String(d).replace('.', ',') + ' m';
+    per.setAttribute('transform', 'translate(' + (-(3 - d) * 40) + ',0)');
+    if (cur < 0) { t1.textContent = 'Tocá un marcador'; t2.textContent = 'o acercate al auto'; return; }
+    const m = M[cur]; t1.textContent = m.a;
+    t2.textContent = d <= 1.5 ? m.b : 'Acercate para ver más detalle';
+    const px = 562 - (3 - d) * 40;
+    ln.setAttribute('d', 'M' + (px) + ' 160 L' + (m.x + 20) + ' ' + (m.y + 2));
+    cl.setAttribute('d', 'M285 82 L' + (m.x + 13) + ' ' + (m.y - 8));
+    mk.forEach((r, i) => r.setAttribute('stroke-width', i === cur ? 5 : 2));
+  }
+  mk.forEach((r, i) => r.addEventListener('click', () => { cur = i; upd(); }));
+  dist.addEventListener('input', () => { if (cur < 0) cur = 0; upd(); });
+  upd();
+})();
 window.__sx = {HS, select, startEnergy, startTour, layers, camera, setLayer, get scanning() { return scanning; }};
 </script>
 </body>

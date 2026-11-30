@@ -14,7 +14,7 @@ QUÉ HAY
 PERSONALIZAR
 - Textos y datos: arreglo HS dentro de index.html (los "XX" son datos a completar con ficha oficial).
 - Mensaje "1/4 de tanque": solo ejemplo; validar con datos oficiales antes de publicar.
-- Colores: constante COL.  Marca de agua: variable svgWM y el div #wmb.
+- Colores: constante COL.  Marca de agua: el div #wmb (esquina).
 
 LÍMITES
 - Modelo genérico: se reemplaza por el 3D/CAD de la marca. No incluye logos de SOUEAST.

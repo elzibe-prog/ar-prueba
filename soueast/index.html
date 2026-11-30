@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>SOUEAST · SUV híbrido · Prototipo FATA STUDIO</title>
+<meta name="theme-color" content="#04121f">
+<style>
+:root{--bg:#04121f;--line:#6ee7ff;--acc:#ffd23f;--ok:#46ffa8;--txt:#d8f3ff;--mut:#7fa6b8;--pan:rgba(6,24,40,.88)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#0a2a44 0%,#04121f 70%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{flex:0 0 auto;height:36%;max-height:340px;background:var(--pan);border-top:1px solid #1d4a63;padding:12px 16px 16px;overflow:auto;position:relative;z-index:5}
+@media (min-width:900px) and (min-aspect-ratio:1/1){
+ #app{flex-direction:row}
+ #panel{height:auto;max-height:none;width:360px;border-top:0;border-left:1px solid #1d4a63}
+}
+#top{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:10px 12px;z-index:4;pointer-events:none;flex-wrap:wrap}
+#top .brand{font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--line);text-shadow:0 0 12px rgba(110,231,255,.5)}
+#top .brand small{display:block;font-weight:500;letter-spacing:.08em;color:var(--mut);font-size:10px}
+.tag{font-size:10px;letter-spacing:.08em;border:1px solid var(--acc);color:var(--acc);padding:3px 8px;border-radius:99px;background:rgba(255,210,63,.08)}
+#top .sp{flex:1}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{pointer-events:auto;background:rgba(8,32,52,.85);border:1px solid #2a6a8a;color:var(--txt);border-radius:10px;padding:8px 12px;font-size:12px;letter-spacing:.04em}
+.btn:active{transform:scale(.97)}
+.btn.on{background:var(--line);color:#04121f;border-color:var(--line);font-weight:700}
+.btn.acc{border-color:var(--acc);color:var(--acc)}
+#bar{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.row::-webkit-scrollbar{display:none}
+.row .btn{flex:0 0 auto;white-space:nowrap}
+.chip{--c:#6ee7ff;border-color:var(--c);color:var(--c)}
+.chip.on{background:var(--c);color:#04121f}
+.sep{flex:0 0 1px;background:#2a6a8a;margin:2px 4px}
+#hs{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.hs{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--acc);background:rgba(255,210,63,.14);color:var(--acc);font-weight:800;font-size:13px;pointer-events:auto;display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(255,210,63,.45)}
+.hs::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(255,210,63,.5);animation:pu 1.8s infinite}
+@keyframes pu{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.hs.sel{background:var(--acc);color:#04121f}
+.hs .lb{position:absolute;left:40px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:11px;font-weight:600;color:var(--txt);background:rgba(4,18,31,.85);padding:3px 7px;border-radius:6px;border:1px solid #2a6a8a;display:none}
+.hs.sel .lb{display:block}
+.dim{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:11px;color:var(--line);background:rgba(4,18,31,.7);padding:1px 6px;border-radius:4px;pointer-events:none;letter-spacing:.06em;white-space:nowrap}
+#scan{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:3;font-size:13px;letter-spacing:.4em;color:var(--line);pointer-events:none;text-shadow:0 0 14px var(--line);animation:bl 1s infinite alternate}
+@keyframes bl{from{opacity:.35}to{opacity:1}}
+#panel h2{margin:0 0 4px;font-size:17px;color:var(--acc);letter-spacing:.04em}
+#panel p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--txt)}
+#panel .k{font-size:10px;letter-spacing:.14em;color:var(--mut);margin-bottom:6px}
+.st{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px;border-top:1px solid #1d4a63;padding-top:8px}
+.st span{color:var(--mut)}.st b{color:var(--ok);font-variant-numeric:tabular-nums}
+.note{font-size:10.5px;color:var(--mut);margin-top:8px;line-height:1.35}
+.big{font-size:19px;font-weight:700;color:var(--ok);margin:6px 0}
+.route{position:relative;height:10px;border-radius:6px;background:#0b3047;margin:22px 6px 26px;border:1px solid #2a6a8a}
+.route i{position:absolute;left:0;top:0;bottom:0;width:25%;background:linear-gradient(90deg,var(--ok),var(--line));border-radius:6px}
+.route em{position:absolute;top:16px;font-style:normal;font-size:11px;color:var(--mut)}
+.route em.a{left:-6px}.route em.b{right:-6px}
+.route .car{position:absolute;left:25%;top:-17px;transform:translateX(-50%);font-size:11px;color:var(--acc)}
+.gauge{display:flex;gap:12px;align-items:center}
+.gauge svg{width:92px;height:56px;flex:0 0 auto}
+#wm{position:fixed;inset:0;z-index:9998;pointer-events:none;opacity:.2;background-repeat:repeat}
+#wmb{position:fixed;right:10px;top:46px;z-index:9999;pointer-events:none;font-weight:900;letter-spacing:.3em;font-size:11px;color:#fff;opacity:.7;border:1px solid rgba(255,255,255,.6);padding:4px 8px 4px 11px;border-radius:4px;background:rgba(0,0,0,.25)}
+#modal{position:fixed;inset:0;z-index:9000;background:rgba(2,10,18,.94);display:none;overflow:auto;-webkit-overflow-scrolling:touch}
+#modal.show{display:block}
+#modal .in{max-width:860px;margin:0 auto;padding:18px 16px 60px}
+#modal h1{font-size:20px;color:var(--line);letter-spacing:.06em;margin:6px 0 2px}
+#modal h3{color:var(--acc);margin:26px 0 8px;font-size:15px;letter-spacing:.04em}
+#modal p,#modal li{font-size:14px;line-height:1.5}
+#modal .x{position:sticky;top:8px;float:right;z-index:2}
+.card{border:1px solid #1d4a63;border-radius:12px;padding:10px;background:rgba(8,32,52,.6)}
+.card svg{width:100%;height:auto;display:block}
+.cap{font-size:12px;color:var(--mut);margin-top:6px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;background:rgba(8,32,52,.6);border:1px solid #1d4a63;border-radius:10px;padding:8px 10px}
+.steps li::before{content:counter(s);flex:0 0 24px;height:24px;border-radius:50%;background:var(--acc);color:#04121f;font-weight:800;text-align:center;line-height:24px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid #1d4a63;padding:7px 8px;text-align:left;vertical-align:top}
+th{background:rgba(110,231,255,.1);color:var(--line)}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.tw{overflow-x:auto}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage">
+  <canvas id="c"></canvas>
+  <div id="hs"></div>
+  <div id="top">
+   <div class="brand">SOUEAST · SUV HÍBRIDO<small>PLANO INTERACTIVO · VERSIÓN 1 (SIN CÁMARA)</small></div>
+   <span class="tag">PROTOTIPO · datos de ejemplo</span>
+   <span class="sp"></span>
+   <button class="btn acc" id="bAR">¿Cómo funciona en AR?</button>
+  </div>
+  <div id="scan">ESCANEANDO…</div>
+  <div id="bar">
+   <div class="row" id="rowA">
+    <button class="btn" id="bTour">▶ Recorrido</button>
+    <button class="btn" data-en="electrico">⚡ Arranque</button>
+    <button class="btn" data-en="ruta">🛣 Ruta</button>
+    <button class="btn" data-en="frenada">↺ Frenada</button>
+    <span class="sep"></span>
+    <button class="btn" id="bFoto">📷 Foto</button>
+    <button class="btn" id="bReset">⟲ Vista</button>
+   </div>
+   <div class="row" id="rowL"></div>
+  </div>
+ </div>
+ <aside id="panel"></aside>
+</div>
+
+<div id="modal"><div class="in">
+ <button class="btn x" id="mClose">✕ Cerrar</button>
+ <h1>Cómo funciona en AR</h1>
+ <p style="color:var(--mut);margin:0">Lo que estás viendo es la <b>versión 1</b>: un modelo 3D que se toca y se gira en pantalla. La versión AR hace lo mismo, pero <b>sobre el auto real</b>, usando la cámara del iPad o del celular.</p>
+
+ <h3>1 · La escena: auto real, marcadores y tablet</h3>
+ <div class="card">
+ <svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+  <defs>
+   <pattern id="chk" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#000"/><rect x="4" y="4" width="4" height="4" fill="#000"/></pattern>
+   <marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ffd23f"/></marker>
+  </defs>
+  <line x1="0" y1="250" x2="720" y2="250" stroke="#2a6a8a" stroke-dasharray="4 6"/>
+  <path d="M40 232 L40 200 Q44 186 74 180 L140 168 Q182 126 238 120 L350 120 Q386 126 414 166 L490 182 Q518 188 520 212 L520 232 Z" fill="rgba(110,231,255,.07)" stroke="#6ee7ff" stroke-width="2"/>
+  <path d="M178 168 Q205 134 240 130 L292 130 L292 168 Z M302 130 L348 130 Q372 136 392 168 L302 168 Z" fill="none" stroke="#6ee7ff" stroke-width="1.2"/>
+  <circle cx="130" cy="236" r="26" fill="#04121f" stroke="#6ee7ff" stroke-width="2"/><circle cx="130" cy="236" r="12" fill="none" stroke="#6ee7ff"/>
+  <circle cx="432" cy="236" r="26" fill="#04121f" stroke="#6ee7ff" stroke-width="2"/><circle cx="432" cy="236" r="12" fill="none" stroke="#6ee7ff"/>
+  <rect x="448" y="176" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
+  <rect x="262" y="178" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
+  <rect x="82" y="190" width="26" height="26" fill="url(#chk)" stroke="#ffd23f" stroke-width="2"/>
+  <g fill="#ffd23f" font-size="13" font-weight="700"><text x="456" y="170">①</text><text x="270" y="172">②</text><text x="90" y="184">③</text></g>
+  <g stroke="#46ffa8" stroke-width="1.4" fill="none"><path d="M262 120 Q262 110 275 104 L300 104 Q313 110 313 120"/><path d="M180 120 L250 120" stroke-dasharray="3 3"/></g>
+  <rect x="190" y="38" width="190" height="44" rx="10" fill="rgba(70,255,168,.12)" stroke="#46ffa8"/>
+  <text x="285" y="58" fill="#46ffa8" font-size="12" font-weight="700" text-anchor="middle">Viajás a Buenos Aires</text>
+  <text x="285" y="74" fill="#46ffa8" font-size="12" text-anchor="middle">con 1/4 de tanque (ejemplo)</text>
+  <path d="M285 82 L285 118" stroke="#46ffa8" stroke-dasharray="3 3"/>
+  <circle cx="620" cy="116" r="15" fill="none" stroke="#d8f3ff" stroke-width="2"/>
+  <path d="M620 131 L620 196 M620 150 L588 170 M620 196 L606 248 M620 196 L636 248" stroke="#d8f3ff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <g transform="rotate(-12 584 168)"><rect x="560" y="140" width="46" height="64" rx="5" fill="#04121f" stroke="#ffd23f" stroke-width="2"/>
+   <path d="M566 190 L566 176 L574 168 L592 168 L600 178 L600 190 Z" fill="none" stroke="#6ee7ff" stroke-width="1"/></g>
+  <g stroke="#ffd23f" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ar)">
+   <path d="M562 160 L482 192"/><path d="M562 166 L292 196"/>
+  </g>
+  <text x="560" y="276" fill="#d8f3ff" font-size="12" text-anchor="middle">Persona con iPad / celular</text>
+  <text x="560" y="292" fill="#7fa6b8" font-size="11" text-anchor="middle">a 1–3 m del auto</text>
+  <text x="40" y="276" fill="#ffd23f" font-size="12">① ② ③ marcadores de posición (15–25 cm)</text>
+  <text x="40" y="294" fill="#7fa6b8" font-size="11">La cámara los ve, calcula dónde está el auto y alinea el plano 3D encima.</text>
+ </svg>
+ <div class="cap">Boceto explicativo. Los marcadores son cuadrados impresos con un patrón único; cada uno le dice al sistema “acá está esta parte del auto”.</div>
+ </div>
+
+ <h3>2 · Paso a paso para quien lo usa</h3>
+ <ol class="steps">
+  <li><div><b>Escanea el QR</b> que está en el stand o en el parabrisas. Se abre la experiencia en el navegador, sin instalar nada.</div></li>
+  <li><div><b>Permite la cámara</b> y apunta hacia el auto. Al ver un marcador aparece el plano azul sobre el auto.</div></li>
+  <li><div><b>Camina alrededor del auto</b>. El plano se mueve con la perspectiva correcta: exterior, interior y mecánica.</div></li>
+  <li><div><b>Acércate a una zona</b> (motor, batería, tanque, baúl): aparece el mensaje de esa zona. Más cerca = más detalle.</div></li>
+  <li><div><b>Cierre:</b> botón para dejar los datos y recibir información y promociones (opcional, a definir con el cliente).</div></li>
+ </ol>
+
+ <h3>3 · Interacción con iPad o móvil</h3>
+ <div class="g3">
+  <div class="card"><svg viewBox="0 0 200 110"><circle cx="100" cy="55" r="16" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><path d="M60 55 L40 55 M60 55 L50 47 M60 55 L50 63 M140 55 L160 55 M140 55 L150 47 M140 55 L150 63" stroke="#6ee7ff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Girá</b><div class="cap">1 dedo: rotar el modelo (versión 1) o mover el punto de vista.</div></div>
+  <div class="card"><svg viewBox="0 0 200 110"><circle cx="80" cy="70" r="12" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><circle cx="125" cy="40" r="12" fill="rgba(255,210,63,.25)" stroke="#ffd23f" stroke-width="2"/><path d="M92 62 L108 50 M68 78 L58 86 M137 32 L147 24" stroke="#6ee7ff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><b>Pellizcá</b><div class="cap">2 dedos: acercar o alejar para ver el detalle.</div></div>
+  <div class="card"><svg viewBox="0 0 200 110"><circle cx="100" cy="55" r="10" fill="#ffd23f"/><circle cx="100" cy="55" r="22" fill="none" stroke="#ffd23f" stroke-opacity=".6" stroke-width="2"/><circle cx="100" cy="55" r="36" fill="none" stroke="#ffd23f" stroke-opacity=".3" stroke-width="2"/></svg><b>Tocá un punto</b><div class="cap">Los círculos amarillos abren el mensaje y el dato de esa zona.</div></div>
+ </div>
+
+ <h3>4 · Marcadores sin pegar nada en la pintura</h3>
+ <div class="card">
+ <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif">
+  <rect x="270" y="30" width="180" height="170" rx="46" fill="rgba(110,231,255,.07)" stroke="#6ee7ff" stroke-width="2"/>
+  <rect x="318" y="62" width="84" height="40" rx="12" fill="none" stroke="#6ee7ff"/><rect x="310" y="118" width="100" height="56" rx="10" fill="none" stroke="#6ee7ff" stroke-opacity=".6"/>
+  <g stroke="#ffd23f" stroke-width="2" fill="url(#chk)"><rect x="214" y="22" width="40" height="40"/><rect x="466" y="22" width="40" height="40"/><rect x="214" y="168" width="40" height="40"/><rect x="466" y="168" width="40" height="40"/></g>
+  <text x="360" y="120" fill="#6ee7ff" font-size="12" text-anchor="middle">AUTO (vista desde arriba)</text>
+  <text x="40" y="60" fill="#d8f3ff" font-size="13">Alfombras o placas en el piso,</text><text x="40" y="78" fill="#d8f3ff" font-size="13">alrededor del auto</text>
+  <text x="40" y="110" fill="#7fa6b8" font-size="12">No se pega nada en la carrocería.</text>
+  <text x="530" y="60" fill="#d8f3ff" font-size="13">Para exhibir en la calle o</text><text x="530" y="78" fill="#d8f3ff" font-size="13">en una concesionaria.</text>
+  <text x="530" y="110" fill="#7fa6b8" font-size="12">Se arman y se llevan.</text>
+ </svg>
+ <div class="cap">Opción recomendada para autos del cliente: una plataforma de marcadores en el piso. Con autos de prueba propios sí se pueden pegar marcadores removibles.</div>
+ </div>
+
+ <h3>5 · Versiones del prototipo</h3>
+ <div class="tw"><table>
+  <tr><th>Versión</th><th>Qué hace</th><th>Qué necesita</th></tr>
+  <tr><td><b>V1 · Sin cámara</b><br>(esta pantalla)</td><td>Modelo 3D tipo plano que se gira y se toca. Zonas con mensajes, recorrido, interior, mecánica y flujo híbrido.</td><td>Nada que instalar. Se abre con un link o QR.</td></tr>
+  <tr><td><b>V2 · AR con marcadores</b></td><td>El plano se alinea sobre el auto real usando marcadores. Perspectiva correcta al caminar alrededor.</td><td>Marcadores impresos (15–25 cm) o plataforma de piso. Modelo 3D del auto.</td></tr>
+  <tr><td><b>V3 · AR sin marcadores</b></td><td>La app reconoce el auto por su forma y la experiencia es más fluida.</td><td>App nativa, modelo CAD/3D del fabricante, licencias y más desarrollo.</td></tr>
+ </table></div>
+
+ <h3>6 · Qué necesitamos de SOUEAST</h3>
+ <ul>
+  <li>Modelo 3D / CAD del S06 (o permiso para modelarlo con medidas oficiales).</li>
+  <li>Ficha técnica híbrida oficial: potencia, batería, consumo, autonomía, baúl, seguridad.</li>
+  <li>Mensajes aprobados (por ejemplo, el de “1/4 de tanque a Buenos Aires” debe respaldarse con un dato oficial).</li>
+  <li>Logo y manual de marca, con autorización de uso.</li>
+  <li>Dónde se hará la activación: lugar, medidas, luz, internet.</li>
+ </ul>
+ <p class="cap">Este prototipo usa un SUV genérico y datos de ejemplo (“XX”). El dibujo es esquemático, no un plano de fábrica.</p>
+</div></div>
+
+<div id="wm"></div>
+<div id="wmb">FATA STUDIO</div>
+
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from './addons/OrbitControls.js';
+
+/* ---------- marca de agua ---------- */
+const svgWM = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='150'><text x='130' y='80' font-family='Arial,sans-serif' font-weight='900' font-size='26' letter-spacing='6' fill='white' text-anchor='middle' transform='rotate(-24 130 75)'>FATA STUDIO</text></svg>";
+document.getElementById('wm').style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svgWM) + '")';
+
+/* ---------- datos ---------- */
+const L = 4.616, H = 1.690, WB = 2.720, R = 0.36, AX = WB / 2, TZ = 0.78;
+const COL = {carroceria: '#6ee7ff', interior: '#b4a8ff', mecanica: '#ffd23f', hibrido: '#46ffa8', tecnologia: '#ff7ad9'};
+const LNAME = {carroceria: 'Carrocería', interior: 'Interior', mecanica: 'Mecánica', hibrido: 'Híbrido', tecnologia: 'Tecnología'};
+const BASEOP = {carroceria: .85, interior: .6, mecanica: .85, hibrido: .95, tecnologia: .95};
+const TOP = [[-2.308,.98],[-2.28,1.12],[-2.0,1.36],[-1.6,1.60],[-1.2,1.68],[.1,1.69],[.4,1.64],[1.1,1.04],[1.5,.97],[2.1,.86],[2.3,.70],[2.308,.55]];
+const BOT = [[-2.308,.52],[-2.1,.34],[-1.9,.24],[1.9,.24],[2.15,.30],[2.308,.42]];
+const WID = [[-2.308,1.50],[-2.0,1.78],[-1.6,1.86],[1.6,1.86],[2.0,1.82],[2.308,1.60]];
+const BELT = 0.98;
+
+/* ---------- escena ---------- */
+const cv = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.localClippingEnabled = true;
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 100);
+const HOME = {p: new THREE.Vector3(4.8, 2.3, 4.6), t: new THREE.Vector3(0, .8, 0)};
+camera.position.copy(HOME.p);
+const controls = new OrbitControls(camera, cv);
+controls.target.copy(HOME.t);
+controls.enableDamping = true; controls.dampingFactor = .08;
+controls.minDistance = 2; controls.maxDistance = 12;
+controls.maxPolarAngle = Math.PI * .52;
+controls.autoRotate = true; controls.autoRotateSpeed = .8;
+controls.enablePan = false;
+
+const clip = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -2.6);
+const reg = [];                 // {m, base, layer}
+const layers = {}, parts = {};
+for (const k in COL) { const g = new THREE.Group(); scene.add(g); layers[k] = {g, cur: 0, tgt: 0, on: false}; }
+const always = new THREE.Group(); scene.add(always);
+
+function lineMat(layer, color, op, part) {
+  const m = new THREE.LineBasicMaterial({color, transparent: true, opacity: op, clippingPlanes: [clip]});
+  m.userData.col = new THREE.Color(color);
+  reg.push({m, base: op, layer});
+  if (part) (parts[part] = parts[part] || []).push(m);
+  return m;
+}
+function fillMat(layer, color, op) {
+  const m = new THREE.MeshBasicMaterial({color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [clip]});
+  reg.push({m, base: op, layer});
+  return m;
+}
+const add = (layer, o) => (layer === 'always' ? always : layers[layer].g).add(o);
+
+function lerpP(p, x) {
+  if (x <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (x <= p[i][0]) {
+    const a = p[i-1], b = p[i], t = (x - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t);
+    return a[1] + (b[1] - a[1]) * s;
+  }
+  return p[p.length-1][1];
+}
+const NE = 2 / 2.6;
+function narrow(y, top) { return y > BELT ? 1 - .3 * Math.pow(Math.min(1, (y - BELT) / Math.max(.05, top - BELT)), 1.1) : 1; }
+function ringPt(x, a) {
+  const top = lerpP(TOP, x), bot = lerpP(BOT, x), w = lerpP(WID, x);
+  const s = Math.sin(a), c = Math.cos(a);
+  const y = (top + bot) / 2 + (top - bot) / 2 * Math.sign(s) * Math.pow(Math.abs(s), NE);
+  const z = w / 2 * Math.sign(c) * Math.pow(Math.abs(c), NE) * narrow(y, top);
+  return new THREE.Vector3(x, y, z);
+}
+function surfZ(x, y) {
+  const top = lerpP(TOP, x), bot = lerpP(BOT, x), w = lerpP(WID, x);
+  const ys = Math.max(-1, Math.min(1, (y - (top + bot) / 2) / ((top - bot) / 2)));
+  const sv = Math.pow(Math.abs(ys), 1 / NE), cv2 = Math.sqrt(Math.max(0, 1 - sv * sv));
+  return w / 2 * Math.pow(cv2, NE) * narrow(y, top);
+}
+function addLine(layer, pts, mat, loop) {
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  add(layer, loop ? new THREE.LineLoop(g, mat) : new THREE.Line(g, mat));
+}
+function addSeg(layer, pts, mat) {
+  add(layer, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat));
+}
+
+/* carrocería loft */
+(function body() {
+  const N = 52, M = 36, rings = [];
+  const xs = [];
+  for (let i = 0; i < N; i++) xs.push(-L/2 + L * (i / (N - 1)));
+  for (const x of xs) { const r = []; for (let j = 0; j < M; j++) r.push(ringPt(x, j / M * Math.PI * 2)); rings.push(r); }
+  const mL = lineMat('carroceria', COL.carroceria, BASEOP.carroceria);
+  const mR = lineMat('carroceria', COL.carroceria, .45);
+  const segs = [];
+  for (let j = 0; j < M; j += 3) { const pts = rings.map(r => r[j]); addLine('carroceria', pts, mL); }
+  for (let i = 0; i < N; i += 5) addLine('carroceria', rings[i], mR, true);
+  addLine('carroceria', rings[N-1], mR, true);
+  // relleno
+  const pos = [], idx = [];
+  rings.forEach(r => r.forEach(p => pos.push(p.x, p.y, p.z)));
+  for (let i = 0; i < N - 1; i++) for (let j = 0; j < M; j++) {
+    const a = i * M + j, b = i * M + (j + 1) % M, c = (i + 1) * M + j, d = (i + 1) * M + (j + 1) % M;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  add('carroceria', new THREE.Mesh(g, fillMat('carroceria', 0x1a8cff, .07)));
+  // detalles: cintura, puertas, ventanas, arcos de rueda, luces
+  const mD = lineMat('carroceria', '#bff6ff', .9);
+  for (const sg of [1, -1]) {
+    const belt = []; for (let x = -1.95; x <= 1.1; x += .05) belt.push(new THREE.Vector3(x, BELT, sg * surfZ(x, BELT)));
+    addLine('carroceria', belt, mD);
+    for (const dx of [1.0, -.05, -1.1]) {
+      const d = []; const top = Math.min(lerpP(TOP, dx) - .03, 1.5);
+      for (let y = .34; y <= top; y += .05) d.push(new THREE.Vector3(dx, y, sg * surfZ(dx, y)));
+      addLine('carroceria', d, mD);
+    }
+    for (const ax of [AX, -AX]) {
+      const arc = []; for (let k = 0; k <= 24; k++) { const a = Math.PI * k / 24; const x = ax + Math.cos(a) * (R + .07), y = .36 + Math.sin(a) * (R + .07); arc.push(new THREE.Vector3(x, y, sg * surfZ(x, y))); }
+      addLine('carroceria', arc, mD);
+    }
+    const lamp = [[2.25,.74,.52],[2.27,.78,.72],[2.2,.76,.82]].map(p => new THREE.Vector3(p[0], p[1], sg * p[2]));
+    addLine('carroceria', lamp, mD);
+    const tl = [[-2.29,1.0,.55],[-2.29,.95,.78],[-2.2,.9,.84]].map(p => new THREE.Vector3(p[0], p[1], sg * p[2]));
+    addLine('carroceria', tl, mD);
+  }
+  // parabrisas / luneta
+  const wsp = []; for (let a = -1; a <= 1; a += .1) wsp.push(new THREE.Vector3(.45 + (1 - Math.abs(a)) * .05, 1.6 - .01 * 0, a * .56));
+  addLine('carroceria', [new THREE.Vector3(.42, 1.63, -.55), new THREE.Vector3(.42, 1.63, .55)], mD);
+  addLine('carroceria', [new THREE.Vector3(1.08, 1.04, -.7), new THREE.Vector3(1.08, 1.04, .7)], mD);
+})();
+
+/* ruedas */
+function circle(cx, cy, cz, r, axis, n = 40) {
+  const p = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r;
+    p.push(axis === 'z' ? new THREE.Vector3(cx + c, cy + s, cz) : axis === 'x' ? new THREE.Vector3(cx, cy + c, cz + s) : new THREE.Vector3(cx + c, cy, cz + s)); }
+  return p;
+}
+(function wheels() {
+  const m = lineMat('carroceria', '#e6fbff', .95, 'ruedas');
+  const m2 = lineMat('carroceria', COL.carroceria, .6, 'ruedas');
+  for (const ax of [AX, -AX]) for (const z of [TZ, -TZ]) {
+    const s = Math.sign(z);
+    for (const dz of [-.11, .11]) { addLine('carroceria', circle(ax, R, z + dz, R, 'z'), m, true); }
+    addLine('carroceria', circle(ax, R, z + s * .11, R * .62, 'z'), m2, true);
+    const sp = []; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; sp.push(new THREE.Vector3(ax, R, z + s * .11), new THREE.Vector3(ax + Math.cos(a) * R * .62, R + Math.sin(a) * R * .62, z + s * .11)); }
+    addSeg('carroceria', sp, m2);
+    const th = []; for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; th.push(new THREE.Vector3(ax + Math.cos(a) * R, R + Math.sin(a) * R, z - .11), new THREE.Vector3(ax + Math.cos(a) * R, R + Math.sin(a) * R, z + .11)); }
+    addSeg('carroceria', th, m2);
+  }
+})();
+
+/* helpers de cajas */
+function box(layer, w, h, d, x, y, z, mat, rot) {
+  const o = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), mat);
+  o.position.set(x, y, z); if (rot) o.rotation.set(rot[0], rot[1], rot[2]); add(layer, o); return o;
+}
+function cyl(layer, r, len, x, y, z, mat, axis) {
+  const o = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(r, r, len, 16), 20), mat);
+  o.position.set(x, y, z); if (axis === 'z') o.rotation.x = Math.PI / 2; if (axis === 'x') o.rotation.z = Math.PI / 2; add(layer, o); return o;
+}
+
+/* interior */
+(function interior() {
+  const mS = lineMat('interior', COL.interior, .8, 'asientos');
+  const mI = lineMat('interior', COL.interior, .5);
+  const mP = lineMat('interior', '#d9d2ff', .8, 'pantalla');
+  for (const z of [-.42, .42]) {
+    box('interior', .55, .16, .5, -.1, .52, z, mS);
+    box('interior', .12, .6, .5, -.4, .86, z, mS, [0, 0, -.2]);
+    box('interior', .1, .2, .3, -.5, 1.22, z, mS);
+  }
+  box('interior', .5, .16, 1.3, -1.0, .54, 0, mS);
+  box('interior', .12, .55, 1.3, -1.28, .86, 0, mS, [0, 0, -.18]);
+  box('interior', .3, .26, .3, .3, .42, 0, mI); // consola
+  box('interior', .35, .24, 1.55, .85, .93, 0, mI);
+  box('interior', .06, .26, .5, .72, 1.18, 0, mP, [0, 0, -.25]);
+  addLine('interior', circle(.55, 1.07, .42, .17, 'x'), mI, true);
+  addLine('interior', [new THREE.Vector3(.55, .5, .42), new THREE.Vector3(.58, 1.0, .42)], mI);
+  box('interior', 2.6, .04, 1.5, -.3, .3, 0, mI);
+  const roof = []; roof.push(new THREE.Vector3(-1.7, 1.5, -.55), new THREE.Vector3(.4, 1.6, -.55), new THREE.Vector3(.4, 1.6, .55), new THREE.Vector3(-1.7, 1.5, .55));
+  addLine('interior', roof, mI, true);
+})();
+
+/* mecánica */
+(function mech() {
+  const mE = lineMat('mecanica', COL.mecanica, .9, 'motor');
+  const mB = lineMat('mecanica', COL.mecanica, .7, 'frenos');
+  const mS = lineMat('mecanica', '#ffe58a', .7, 'suspension');
+  const mT = lineMat('mecanica', COL.mecanica, .9, 'tanque');
+  box('mecanica', .6, .45, .62, 1.5, .68, .1, mE);
+  for (let i = 0; i < 4; i++) cyl('mecanica', .07, .3, 1.35 + i * .1, .98, .1, mE);
+  box('mecanica', .5, .3, .5, 1.5, .62, -.4, mE);
+  addLine('mecanica', [[1.2,.55,.3],[.6,.35,.3],[-.8,.28,.3],[-1.6,.34,.3],[-2.2,.4,.3]].map(p => new THREE.Vector3(...p)), mE);
+  box('mecanica', .7, .25, .85, -1.55, .4, 0, mT);
+  for (const ax of [AX, -AX]) {
+    addLine('mecanica', [new THREE.Vector3(ax, R, -TZ), new THREE.Vector3(ax, R, TZ)], mS);
+    for (const z of [TZ - .08, -TZ + .08]) {
+      const sp = []; for (let k = 0; k <= 30; k++) sp.push(new THREE.Vector3(ax + Math.cos(k * .9) * .05, .55 + k * .018, Math.sign(z) * (Math.abs(z) - .08) + Math.sin(k * .9) * .05));
+      addLine('mecanica', sp, mS);
+    }
+  }
+  for (const z of [TZ - .14, -TZ + .14]) addLine('mecanica', circle(AX, R, z, .2, 'z', 28), mB, true);
+  for (const z of [TZ - .14, -TZ + .14]) addLine('mecanica', circle(-AX, R, z, .19, 'z', 28), mB, true);
+  addLine('mecanica', [[1.5,.5,.1],[0,.3,.1],[-AX,.36,.1]].map(p => new THREE.Vector3(...p)), mS);
+})();
+
+/* híbrido */
+const PATH = {};
+(function hybrid() {
+  const mB = lineMat('hibrido', COL.hibrido, .95, 'baterias');
+  const mE = lineMat('hibrido', '#9bffd0', .95, 'emotor');
+  const mC = lineMat('hibrido', '#2bd488', .6);
+  box('hibrido', 1.2, .17, 1.05, .15, .37, 0, mB);
+  for (let i = -2; i <= 2; i++) addSeg('hibrido', [new THREE.Vector3(.15 + i * .24, .29, -.52), new THREE.Vector3(.15 + i * .24, .29, .52), new THREE.Vector3(.15 + i * .24, .45, -.52), new THREE.Vector3(.15 + i * .24, .45, .52)], mC);
+  cyl('hibrido', .17, .36, 1.4, .56, -.28, mE, 'z');
+  box('hibrido', .28, .2, .3, .95, .5, .05, mE);
+  const V = (...a) => new THREE.Vector3(...a);
+  PATH.batMot = [V(.5,.4,0), V(.95,.5,.05), V(1.4,.56,-.28)];
+  PATH.motWL = [V(1.4,.56,-.28), V(1.36,.5,-.6), V(1.36,.4,-TZ)];
+  PATH.motWR = [V(1.4,.56,-.28), V(1.36,.45,.1), V(1.36,.4,TZ)];
+  PATH.engW = [V(1.5,.68,.2), V(1.4,.55,.55), V(1.36,.4,TZ)];
+  PATH.engBat = [V(1.3,.62,.2), V(.9,.42,.25), V(.5,.4,.1)];
+  for (const k in PATH) addLine('hibrido', new THREE.CatmullRomCurve3(PATH[k]).getPoints(30), mC);
+})();
+
+/* tecnología */
+(function tech() {
+  const m = lineMat('tecnologia', COL.tecnologia, .95, 'seguridad');
+  const m2 = lineMat('tecnologia', '#ffb3ec', .9, 'seguridad');
+  for (const z of [-.7, 0, .7]) {
+    const c = []; for (let k = 0; k <= 12; k++) { const a = -.5 + k / 12; c.push(new THREE.Vector3(2.3 + Math.cos(a) * .5 - .5, .78 + Math.sin(a) * .0, z + Math.sin(a) * 1.0)); }
+  }
+  for (const z of [-.6, 0, .6]) {
+    const a = [], b = [];
+    for (let k = 0; k <= 16; k++) { const t = -.35 + k / 16 * .7; a.push(new THREE.Vector3(2.3 + Math.cos(t * 2) * 1.1 - 1.1, .78, z * .5 + Math.sin(t * 2 + z) * 1.1 * .5)); }
+    addLine('tecnologia', [new THREE.Vector3(2.3, .78, z * .5), new THREE.Vector3(3.5, .78, z * 1.1 + z * .6), new THREE.Vector3(3.5, .78, z * 1.1 - z * .6)], m2, true);
+  }
+  for (const s of [1, -1]) {
+    addLine('tecnologia', [new THREE.Vector3(-2.3, .85, s * .6), new THREE.Vector3(-3.3, .85, s * 1.3), new THREE.Vector3(-3.3, .85, s * .1)], m2, true);
+    addLine('tecnologia', [new THREE.Vector3(.5, 1.0, s * .9), new THREE.Vector3(.5, 1.0, s * 1.8), new THREE.Vector3(-.5, 1.0, s * 1.8)], m2, true);
+  }
+  addLine('tecnologia', circle(.5, 1.62, 0, .09, 'x'), m, true);
+  addLine('tecnologia', [new THREE.Vector3(.5, 1.62, 0), new THREE.Vector3(1.8, 1.0, .0), new THREE.Vector3(1.8, 1.0, .5), new THREE.Vector3(.5, 1.62, 0)], m);
+})();
+
+/* suelo y cotas */
+(function ground() {
+  const m = lineMat('always', '#2a8fb5', .22);
+  const p = []; for (let i = -10; i <= 10; i++) { p.push(new THREE.Vector3(i * .5, 0, -5), new THREE.Vector3(i * .5, 0, 5), new THREE.Vector3(-5, 0, i * .5), new THREE.Vector3(5, 0, i * .5)); }
+  addSeg('always', p, m);
+  const mc = lineMat('always', '#ffffff', .8);
+  const V = (...a) => new THREE.Vector3(...a);
+  addSeg('always', [V(-L/2,.01,1.3), V(L/2,.01,1.3), V(-L/2,.01,1.2), V(-L/2,.01,1.4), V(L/2,.01,1.2), V(L/2,.01,1.4),
+    V(-2.6,0,0), V(-2.6,H,0), V(-2.5,H,0), V(-2.7,H,0), V(-2.5,0,0), V(-2.7,0,0),
+    V(-AX,.01,-1.3), V(AX,.01,-1.3), V(-AX,.01,-1.2), V(-AX,.01,-1.4), V(AX,.01,-1.2), V(AX,.01,-1.4)], mc);
+})();
+
+/* barra de escaneo */
+const scanM = new THREE.MeshBasicMaterial({color: 0x6ee7ff, transparent: true, opacity: .25, side: THREE.DoubleSide, depthWrite: false});
+const scanBar = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), scanM);
+scanBar.rotation.y = Math.PI / 2; scanBar.position.y = .9; scene.add(scanBar);
+
+/* ---------- etiquetas de cotas ---------- */
+const hsEl = document.getElementById('hs');
+const dims = [
+  {pos: new THREE.Vector3(0, .01, 1.3), t: '4616 mm'},
+  {pos: new THREE.Vector3(-2.6, H / 2, 0), t: '1690 mm'},
+  {pos: new THREE.Vector3(0, .01, -1.3), t: '2720 mm'}
+];
+dims.forEach(d => { d.el = document.createElement('div'); d.el.className = 'dim'; d.el.textContent = d.t; hsEl.appendChild(d.el); });
+
+/* ---------- hotspots ---------- */
+const V3 = (a) => new THREE.Vector3(...a);
+const HS = [
+  {id: 'motor', n: 1, layer: 'mecanica', part: 'motor', pos: [1.5, .8, 0], cam: [4.2, 1.8, 2.8], tgt: [1.3, .6, 0], title: 'Motor híbrido',
+   txt: 'Un motor de nafta y uno eléctrico trabajan juntos. El auto elige en cada momento cuál conviene usar.',
+   st: [['Potencia combinada', 'XX kW'], ['Torque', 'XX Nm'], ['Consumo mixto', 'X,X l/100 km']]},
+  {id: 'frenos', n: 2, layer: 'mecanica', part: 'frenos', pos: [AX, .36, .82], cam: [3.2, .9, 3.6], tgt: [AX, .4, 0], title: 'Frenado regenerativo',
+   txt: 'Cada vez que frenás, el motor eléctrico recupera energía y la manda a la batería. Menos nafta y menos desgaste de frenos.',
+   st: [['Energía recuperada', 'dato a confirmar'], ['Ahorro estimado', 'XX %']]},
+  {id: 'bateria', n: 3, layer: 'hibrido', part: 'baterias', pos: [.15, .37, 0], cam: [2.4, 1.6, 3.8], tgt: [.1, .4, 0], title: 'Batería de alto voltaje',
+   txt: 'Guarda la energía que se recupera al frenar y permite moverse en ciudad en modo eléctrico.',
+   st: [['Capacidad', 'XX kWh'], ['Autonomía eléctrica', 'XX km'], ['Garantía de batería', 'XX años']]},
+  {id: 'pantalla', n: 4, layer: 'interior', part: 'pantalla', pos: [.72, 1.18, 0], cam: [2.2, 2.2, 2.9], tgt: [.3, 1.0, 0], title: 'Pantalla y conectividad',
+   txt: 'Navegación, comandos del auto y estado del sistema híbrido, todo en una sola pantalla.',
+   st: [['Tamaño de pantalla', 'XX pulgadas'], ['Conectividad', 'dato a confirmar']]},
+  {id: 'sensores', n: 5, layer: 'tecnologia', part: 'seguridad', pos: [2.3, .78, .3], cam: [5.0, 1.3, 2.2], tgt: [1.5, .8, 0], title: 'Seguridad y asistencias',
+   txt: 'Cámaras y sensores que ayudan a estacionar, mantenerse en el carril y frenar a tiempo.',
+   st: [['Asistencias', 'lista a confirmar'], ['Airbags', 'X'], ['Calificación', 'dato a confirmar']]},
+  {id: 'asientos', n: 6, layer: 'interior', part: 'asientos', pos: [-.4, .9, .42], cam: [-.8, 2.8, 3.0], tgt: [-.4, .8, 0], title: 'Espacio y confort',
+   txt: 'Un habitáculo pensado para viajar en familia, con espacio atrás y asientos cómodos para la ruta.',
+   st: [['Plazas', 'X'], ['Distancia entre ejes', '2720 mm'], ['Largo total', '4616 mm']]},
+  {id: 'tanque', n: 7, layer: 'mecanica', part: 'tanque', pos: [-1.55, .4, 0], cam: [-4.2, 1.6, 3.0], tgt: [-1.4, .5, 0], title: 'Autonomía', special: 'tanque',
+   txt: 'Ejemplo de mensaje para la activación:',
+   st: [['Capacidad del tanque', 'XX litros'], ['Autonomía combinada', 'XXX km']]},
+  {id: 'baul', n: 8, layer: 'carroceria', part: null, pos: [-2.0, 1.0, 0], cam: [-4.6, 2.3, -2.4], tgt: [-1.6, .9, 0], title: 'Baúl',
+   txt: 'Lugar para valijas, bolsos y todo lo del finde. Se ve el espacio disponible detrás de la segunda fila.',
+   st: [['Capacidad', 'XXX litros'], ['Apertura', 'dato a confirmar']]}
+];
+HS.forEach(h => {
+  h.v = V3(h.pos);
+  const b = document.createElement('button'); b.className = 'hs'; b.innerHTML = h.n + '<span class="lb">' + h.title + '</span>';
+  b.addEventListener('click', e => { e.stopPropagation(); stopTour(); select(h); });
+  hsEl.appendChild(b); h.el = b;
+});
+
+/* ---------- panel ---------- */
+const panel = document.getElementById('panel');
+function showIntro() {
+  panel.innerHTML = '<div class="k">PLANO INTERACTIVO</div><h2>SUV híbrido · versión 1</h2><p>Girá el auto con un dedo, pellizcá para acercar y <b>tocá los círculos amarillos</b> para ver mensajes y datos de cada zona. También podés iniciar el recorrido, prender capas o ver cómo fluye la energía.</p><div class="note">Prototipo FATA STUDIO · modelo genérico y datos de ejemplo (XX). Los valores reales se completan con la ficha oficial del fabricante.</div>';
+}
+function showHS(h) {
+  let x = '<div class="k">ZONA ' + h.n + ' / ' + HS.length + '</div><h2>' + h.title + '</h2><p>' + h.txt + '</p>';
+  if (h.special === 'tanque') x += '<div class="gauge"><svg viewBox="0 0 92 56"><path d="M6 50 A40 40 0 0 1 86 50" fill="none" stroke="#0b3047" stroke-width="9" stroke-linecap="round"/><path d="M6 50 A40 40 0 0 1 86 50" fill="none" stroke="#46ffa8" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="25 100"/><text x="46" y="48" fill="#d8f3ff" font-size="13" font-weight="700" text-anchor="middle">1/4</text></svg><div class="big">“Viajás a Buenos Aires con 1/4 de tanque”</div></div><div class="route"><i></i><span class="car">▲ 1/4</span><em class="a">Mar del Plata</em><em class="b">Buenos Aires</em></div><div class="note">Mensaje de ejemplo: la cifra real debe validarse con datos oficiales de consumo del modelo.</div>';
+  x += '<div class="st">' + h.st.map(s => '<span>' + s[0] + '</span><b>' + s[1] + '</b>').join('') + '</div><div class="note">Datos de ejemplo · a confirmar con ficha oficial.</div>';
+  panel.innerHTML = x; panel.scrollTop = 0;
+}
+showIntro();
+
+/* ---------- capas ---------- */
+const rowL = document.getElementById('rowL');
+const chips = {};
+for (const k in COL) {
+  const b = document.createElement('button'); b.className = 'btn chip'; b.style.setProperty('--c', COL[k]); b.textContent = LNAME[k];
+  b.addEventListener('click', () => { setLayer(k, !layers[k].on); });
+  rowL.appendChild(b); chips[k] = b;
+}
+function setLayer(k, on) { layers[k].on = on; layers[k].tgt = on ? 1 : 0; chips[k].classList.toggle('on', on); }
+setLayer('carroceria', true); setLayer('interior', true);
+
+/* ---------- foco de cámara ---------- */
+let tw = null;
+function focus(p, t, dur = 1.3) {
+  controls.autoRotate = false;
+  tw = {p0: camera.position.clone(), t0: controls.target.clone(), p1: p.clone(), t1: t.clone(), t: 0, d: dur};
+}
+let sel = null;
+function setHL(part) {
+  for (const k in parts) parts[k].forEach(m => m.color.copy(k === part ? new THREE.Color('#ffffff') : m.userData.col));
+}
+function select(h) {
+  sel = h;
+  if (!layers[h.layer].on) setLayer(h.layer, true);
+  HS.forEach(o => o.el.classList.toggle('sel', o === h));
+  setHL(h.part); showHS(h);
+  focus(V3(h.cam), V3(h.tgt));
+}
+function clearSel() { sel = null; HS.forEach(o => o.el.classList.remove('sel')); setHL(null); }
+
+/* ---------- recorrido ---------- */
+let tourOn = false, tourI = 0, tourT = null;
+const bTour = document.getElementById('bTour');
+function tourStep() { select(HS[tourI]); tourI = (tourI + 1) % HS.length; }
+function startTour() { stopEnergy(); tourOn = true; bTour.textContent = '■ Detener'; bTour.classList.add('on'); tourI = 0; tourStep(); tourT = setInterval(tourStep, 7000); }
+function stopTour() { if (!tourOn) return; tourOn = false; clearInterval(tourT); bTour.textContent = '▶ Recorrido'; bTour.classList.remove('on'); }
+bTour.addEventListener('click', () => tourOn ? stopTour() : startTour());
+
+document.getElementById('bReset').addEventListener('click', () => {
+  stopTour(); stopEnergy(); clearSel(); showIntro();
+  setLayer('carroceria', true); setLayer('interior', true); setLayer('mecanica', false); setLayer('hibrido', false); setLayer('tecnologia', false);
+  focus(HOME.p, HOME.t, 1.2);
+  setTimeout(() => { if (!sel && !tw) controls.autoRotate = true; }, 1500);
+});
+
+/* ---------- energía ---------- */
+const MODES = {
+  electrico: {txt: 'Arranque eléctrico', d: 'El auto sale en silencio usando solo la batería. Ideal para la ciudad y las maniobras.',
+    flows: [['batMot', 1, '#46ffa8'], ['motWL', 1, '#46ffa8'], ['motWR', 1, '#46ffa8']]},
+  ruta: {txt: 'En ruta', d: 'El motor de nafta y el eléctrico se reparten el trabajo, y parte de la energía recarga la batería sin enchufarla.',
+    flows: [['engW', 1, '#ffd23f'], ['engBat', 1, '#ffd23f'], ['batMot', 1, '#46ffa8'], ['motWR', 1, '#46ffa8'], ['motWL', 1, '#46ffa8']]},
+  frenada: {txt: 'Al frenar', d: 'Las ruedas devuelven energía: el motor eléctrico actúa como generador y la guarda en la batería.',
+    flows: [['motWL', -1, '#6ee7ff'], ['motWR', -1, '#6ee7ff'], ['batMot', -1, '#6ee7ff']]}
+};
+const curves = {}; for (const k in PATH) curves[k] = new THREE.CatmullRomCurve3(PATH[k]);
+const PN = 10;
+const ptsGeo = new THREE.BufferGeometry();
+const ptsMat = new THREE.PointsMaterial({size: .1, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, sizeAttenuation: true});
+let ptsObj = null, flows = [], mode = null;
+function stopEnergy() {
+  mode = null; document.querySelectorAll('[data-en]').forEach(b => b.classList.remove('on'));
+  if (ptsObj) { scene.remove(ptsObj); ptsObj = null; } flows = [];
+}
+function startEnergy(m) {
+  stopTour(); stopEnergy(); clearSel(); mode = m;
+  document.querySelector('[data-en="' + m + '"]').classList.add('on');
+  ['hibrido', 'mecanica'].forEach(k => setLayer(k, true));
+  flows = MODES[m].flows.map(f => ({c: curves[f[0]], dir: f[1], col: new THREE.Color(f[2])}));
+  const n = flows.length * PN, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  flows.forEach((f, i) => { for (let j = 0; j < PN; j++) { const o = (i * PN + j) * 3; col[o] = f.col.r; col[o+1] = f.col.g; col[o+2] = f.col.b; } });
+  ptsGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ptsGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  ptsObj = new THREE.Points(ptsGeo, ptsMat); ptsObj.frustumCulled = false; scene.add(ptsObj);
+  panel.innerHTML = '<div class="k">FLUJO DE ENERGÍA</div><h2>' + MODES[m].txt + '</h2><p>' + MODES[m].d + '</p><div class="note">Esquema ilustrativo del funcionamiento de un híbrido. Valores y modos reales a confirmar con el fabricante.</div>';
+  focus(V3([3.6, 1.7, 4.2]), V3([.8, .5, 0]), 1.2);
+}
+document.querySelectorAll('[data-en]').forEach(b => b.addEventListener('click', () => { const m = b.dataset.en; mode === m ? (stopEnergy(), showIntro()) : startEnergy(m); }));
+
+/* ---------- foto ---------- */
+document.getElementById('bFoto').addEventListener('click', async () => {
+  renderer.render(scene, camera);
+  const w = cv.width, h = cv.height, o = document.createElement('canvas'); o.width = w; o.height = h;
+  const g = o.getContext('2d');
+  const gr = g.createRadialGradient(w / 2, h * .6, 0, w / 2, h * .6, Math.max(w, h) * .7); gr.addColorStop(0, '#0a2a44'); gr.addColorStop(1, '#04121f');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h); g.drawImage(cv, 0, 0);
+  g.save(); g.globalAlpha = .22; g.fillStyle = '#fff'; g.font = '900 ' + Math.round(w / 14) + 'px Arial'; g.textAlign = 'center';
+  g.translate(w / 2, h / 2); g.rotate(-.42);
+  for (let y = -h; y < h; y += w / 5) for (let x = -w; x < w; x += w / 2.2) g.fillText('FATA STUDIO', x + (y / (w / 5) % 2 ? w / 4 : 0), y);
+  g.restore();
+  g.fillStyle = '#6ee7ff'; g.font = '700 ' + Math.round(w / 38) + 'px Arial'; g.fillText('SOUEAST · SUV HÍBRIDO · PROTOTIPO', w * .03 + g.measureText('SOUEAST · SUV HÍBRIDO · PROTOTIPO').width / 2, h * .06);
+  o.toBlob(async b => {
+    const f = new File([b], 'soueast-fata.png', {type: 'image/png'});
+    try { if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'SOUEAST · FATA STUDIO'}); return; } } catch (e) {}
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'soueast-fata.png'; a.click();
+  }, 'image/png');
+});
+
+/* ---------- modal ---------- */
+const modal = document.getElementById('modal');
+document.getElementById('bAR').addEventListener('click', () => { stopTour(); modal.classList.add('show'); modal.scrollTop = 0; });
+document.getElementById('mClose').addEventListener('click', () => modal.classList.remove('show'));
+
+/* ---------- interacción ---------- */
+let idleT = null;
+controls.addEventListener('start', () => { tw = null; controls.autoRotate = false; clearTimeout(idleT); stopTour(); });
+controls.addEventListener('end', () => { clearTimeout(idleT); idleT = setTimeout(() => { if (!sel && !mode) controls.autoRotate = true; }, 8000); });
+
+/* ---------- resize ---------- */
+const stage = document.getElementById('stage');
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w / h < .8 ? 58 : w / h < 1.1 ? 48 : 40; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+if (camera.aspect < .8) { HOME.p.multiplyScalar(1.0); camera.position.copy(HOME.p); controls.maxDistance = 16; }
+
+/* ---------- loop ---------- */
+const clock = new THREE.Clock();
+let t0 = 0, scanning = true, SCAN_T = 3.6;
+const scanEl = document.getElementById('scan');
+const tmp = new THREE.Vector3();
+function proj(v, el) {
+  tmp.copy(v).project(camera);
+  const w = stage.clientWidth, h = stage.clientHeight;
+  el.style.display = tmp.z > 1 ? 'none' : '';
+  el.style.transform = 'translate(' + ((tmp.x * .5 + .5) * w).toFixed(1) + 'px,' + ((-tmp.y * .5 + .5) * h).toFixed(1) + 'px)' + (el.classList.contains('dim') ? ' translate(-50%,-50%)' : '');
+}
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function tick() {
+  const dt = Math.min(clock.getDelta(), .05); t0 += dt;
+  if (scanning) {
+    const k = Math.min(1, t0 / SCAN_T), x = -2.6 + 5.2 * k;
+    clip.constant = x; scanBar.position.x = x; scanM.opacity = .28 * (1 - Math.abs(k - .5) * .4);
+    if (k >= 1) { scanning = false; clip.constant = 20; scene.remove(scanBar); scanEl.style.display = 'none'; }
+  }
+  if (tw) {
+    tw.t += dt / tw.d; const k = ease(Math.min(1, tw.t));
+    camera.position.lerpVectors(tw.p0, tw.p1, k); controls.target.lerpVectors(tw.t0, tw.t1, k);
+    if (tw.t >= 1) tw = null;
+  }
+  controls.update();
+  for (const k in layers) { const l = layers[k]; l.cur += (l.tgt - l.cur) * Math.min(1, dt * 7); l.g.visible = l.cur > .02; }
+  for (const r of reg) { const c = r.layer === 'always' ? 1 : layers[r.layer].cur; r.m.opacity = r.base * c; }
+  if (ptsObj) {
+    const pa = ptsGeo.attributes.position, tt = t0 * .45;
+    flows.forEach((f, i) => { for (let j = 0; j < PN; j++) {
+      let u = (tt + j / PN) % 1; if (f.dir < 0) u = 1 - u;
+      f.c.getPoint(u, tmp); pa.setXYZ(i * PN + j, tmp.x, tmp.y, tmp.z); } });
+    pa.needsUpdate = true;
+  }
+  HS.forEach(h => proj(h.v, h.el)); dims.forEach(d => proj(d.pos, d.el));
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+window.__sx = {HS, select, startEnergy, startTour, layers, camera, setLayer, get scanning() { return scanning; }};
+</script>
+</body>
+</html>

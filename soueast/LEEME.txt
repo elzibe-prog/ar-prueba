@@ -1,0 +1,21 @@
+SOUEAST · SUV híbrido · Prototipo versión 1 (sin cámara) · FATA STUDIO
+
+SUBIR: copiá esta carpeta "soueast" dentro de tu repo (junto a garra, reto, penal, moto)
+y abrí  https://elzibe-prog.github.io/ar-prueba/soueast/
+(Necesita servidor web; no abre con doble clic por los módulos JS.)
+
+QUÉ HAY
+- Modelo 3D tipo plano (SUV genérico, medidas 4616 x 1690 x 2720 mm).
+- 8 puntos interactivos con mensajes, recorrido automático, capas (carrocería, interior,
+  mecánica, híbrido, tecnología), flujo de energía (arranque, ruta, frenada), foto con marca de agua.
+- Botón "¿Cómo funciona en AR?": bocetos de marcadores, uso con iPad/móvil, versiones y requisitos.
+- Marca de agua "FATA STUDIO" fija en pantalla y en las fotos.
+
+PERSONALIZAR
+- Textos y datos: arreglo HS dentro de index.html (los "XX" son datos a completar con ficha oficial).
+- Mensaje "1/4 de tanque": solo ejemplo; validar con datos oficiales antes de publicar.
+- Colores: constante COL.  Marca de agua: variable svgWM y el div #wmb.
+
+LÍMITES
+- Modelo genérico: se reemplaza por el 3D/CAD de la marca. No incluye logos de SOUEAST.
+- Esquemático, no plano de fábrica.

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AEROSOL DE LUZ · PRUEBA · FATA</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;background:#0d0b14;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas,video{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #prev{object-fit:fill;opacity:0;pointer-events:none}
+  #ov{pointer-events:none}
+  #inicio{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0d0b14}
+  #inicio h1{font-size:14px;letter-spacing:.25em;font-weight:500;margin:0 0 14px}
+  #inicio p{font-size:14px;opacity:.78;max-width:380px;line-height:1.55;margin:0 0 22px}
+  #btn{font-size:15px;padding:14px 30px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;letter-spacing:.08em}
+  #estado{margin-top:18px;font-size:12px;opacity:.6;min-height:16px}
+  #barra{position:fixed;left:0;right:0;bottom:12px;z-index:6;display:none;justify-content:center;flex-wrap:wrap;gap:8px;padding:0 8px}
+  #barra button,#barra label{height:40px;padding:0 14px;border-radius:999px;border:1px solid #fff8;background:#0007;color:#fff;font-size:13px;display:flex;align-items:center;gap:8px}
+  #barra input{width:110px}
+  #hud{position:fixed;left:12px;top:10px;z-index:5;font-size:11px;opacity:.85;pointer-events:none;text-shadow:0 1px 3px #000;white-space:pre;display:none}
+  #cal{position:fixed;inset:0;z-index:8;display:none;background:#000}
+  #cal canvas{position:absolute}
+  #calmsg{position:fixed;left:0;right:0;top:12px;z-index:9;text-align:center;font-size:15px;display:none;text-shadow:0 1px 4px #000}
+  #wm{position:fixed;right:10px;top:10px;z-index:9;font-weight:900;letter-spacing:.3em;font-size:11px;opacity:.65;pointer-events:none;border:1px solid #fff9;padding:4px 8px 4px 11px;border-radius:4px}
+</style>
+</head>
+<body>
+<video id="prev" playsinline muted></video>
+<canvas id="paint"></canvas>
+<canvas id="ov"></canvas>
+<div id="wm">FATA STUDIO</div>
+<div id="hud"></div>
+<div id="cal"><canvas id="calc"></canvas></div>
+<div id="calmsg"></div>
+<div id="barra">
+  <button id="bCam">Cámara ↔</button>
+  <button id="bCol">Color: de la luz</button>
+  <button id="bModo">Se acumula</button>
+  <button id="bBorrar">Borrar</button>
+  <button id="bCal">Calibrar pared</button>
+  <label>Sensibilidad <input id="sens" type="range" min="130" max="254" value="225"></label>
+  <button id="bOjo">👁 Ver detección</button>
+</div>
+<div id="inicio">
+  <h1>AEROSOL DE LUZ · PRUEBA</h1>
+  <p>Una <b>luz LED</b> (visible o infrarroja) hace de lata de aerosol: la cámara ve el punto de luz y la pintura sale ahí. <b>Sin marcas ni QR.</b><br><br><b>Luz encendida = pinta</b>, apagada = deja de pintar. <b>Más cerca</b> de la cámara: trazo fino. <b>Más lejos</b>: nube ancha.<br>Con LED de color, la pintura toma ese color.<br>También pinta con el dedo o el mouse para probar.<br><br>La cámara solo busca puntos brillantes. No se guarda nada.</p>
+  <button id="btn">EMPEZAR</button>
+  <div id="estado"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const paint = $('paint'), pctx = paint.getContext('2d'), ov = $('ov'), octx = ov.getContext('2d');
+const video = $('prev'), hud = $('hud'), estado = $('estado');
+let W = 0, H = 0, dpr = 1;
+function resize(){
+  const old = document.createElement('canvas'); old.width = paint.width; old.height = paint.height;
+  if (paint.width) old.getContext('2d').drawImage(paint, 0, 0);
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  for (const c of [paint, ov]){ c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  pctx.setTransform(dpr,0,0,dpr,0,0); octx.setTransform(dpr,0,0,dpr,0,0);
+  if (old.width) pctx.drawImage(old, 0, 0, W, H);
+}
+addEventListener('resize', resize); resize();
+
+/* ===== cámara ===== */
+let mirror = true, facing = 'user', stream = null, camOk = false;
+async function iniciarCamara(){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+  video.srcObject = stream; await video.play();
+  mirror = facing === 'user'; camOk = true;
+  try { // bajar exposición: el punto de luz resalta más
+    const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (cap.exposureCompensation) await tr.applyConstraints({advanced:[{exposureCompensation: cap.exposureCompensation.min}]});
+  } catch(e){}
+}
+
+/* ===== detección de puntos de luz ===== */
+const GW = 320; let TH = 225;
+const dc = document.createElement('canvas'), dctx = dc.getContext('2d', {willReadFrequently:true});
+function detectBlobs(img, th){
+  const w = img.width, h = img.height, d = img.data, mask = new Uint8Array(w * h), out = [];
+  for (let i = 0, p = 0; i < mask.length; i++, p += 4){ const m = Math.max(d[p], d[p+1], d[p+2]); if (m >= th) mask[i] = 1; }
+  const seen = new Uint8Array(w * h), stack = [], maxA = w * h * .02;
+  for (let s = 0; s < mask.length; s++){
+    if (!mask[s] || seen[s]) continue;
+    let a = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0; stack.length = 0; stack.push(s); seen[s] = 1;
+    while (stack.length){
+      const i = stack.pop(), x = i % w, y = (i / w) | 0; a++; sx += x; sy += y;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (a > maxA) { /* demasiado grande: pantalla o ventana */ }
+      if (x > 0 && mask[i-1] && !seen[i-1]){ seen[i-1] = 1; stack.push(i-1); }
+      if (x < w-1 && mask[i+1] && !seen[i+1]){ seen[i+1] = 1; stack.push(i+1); }
+      if (y > 0 && mask[i-w] && !seen[i-w]){ seen[i-w] = 1; stack.push(i-w); }
+      if (y < h-1 && mask[i+w] && !seen[i+w]){ seen[i+w] = 1; stack.push(i+w); }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (a < 2 || a > maxA || a / (bw * bh) < .3 || Math.max(bw, bh) > 3 * Math.min(bw, bh) + 2) continue;
+    // color del halo: píxeles saturados alrededor del núcleo
+    const pad = Math.max(3, Math.round(Math.sqrt(a) * .9)); let cx = 0, cy = 0, wsum = 0;
+    for (let y = Math.max(0, y0 - pad); y <= Math.min(h - 1, y1 + pad); y++) for (let x = Math.max(0, x0 - pad); x <= Math.min(w - 1, x1 + pad); x++){
+      const p = (y * w + x) * 4, r = d[p], g = d[p+1], b = d[p+2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx < 110 || (mx - mn) / mx < .4) continue;
+      let hh; const dl = mx - mn;
+      if (mx === r) hh = ((g - b) / dl) % 6; else if (mx === g) hh = (b - r) / dl + 2; else hh = (r - g) / dl + 4;
+      const ang = hh * Math.PI / 3, wgt = (mx - mn) / 255; cx += Math.cos(ang) * wgt; cy += Math.sin(ang) * wgt; wsum += wgt;
+    }
+    let hue = null; if (wsum > 4) hue = ((Math.atan2(cy, cx) * 180 / Math.PI) + 360) % 360;
+    out.push({x: sx / a, y: sy / a, area: a, hue});
+  }
+  return out.sort((p, q) => q.area - p.area).slice(0, 4);
+}
+
+/* ===== calibración (cámara → pared) ===== */
+let Hm = null;  // homografía u,v (0..1 de la cámara) -> pantalla
+try { const g = localStorage.getItem('luz_cal'); if (g) Hm = JSON.parse(g); } catch(e){}
+function solve8(A, b){
+  const n = 8; for (let i = 0; i < n; i++){
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-12) return null; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let r = i + 1; r < n; r++){ const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; }
+  }
+  const x = new Array(n).fill(0); for (let i = n - 1; i >= 0; i--){ let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; } return x;
+}
+function homog(src, dst){ // 4 puntos
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++){ const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+  return solve8(A, b);
+}
+function mapPt(u, v){ // u,v en 0..1 sin espejo
+  if (Hm){ const w = Hm[6] * u + Hm[7] * v + 1; return [(Hm[0] * u + Hm[1] * v + Hm[2]) / w, (Hm[3] * u + Hm[4] * v + Hm[5]) / w]; }
+  return [(mirror ? 1 - u : u) * W, v * H];
+}
+let calPts = null;
+const cal = $('cal'), calc = $('calc'), calmsg = $('calmsg');
+const NOMBRES = ['SUPERIOR IZQUIERDA', 'SUPERIOR DERECHA', 'INFERIOR DERECHA', 'INFERIOR IZQUIERDA'];
+function calDraw(){
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = Math.min(W / vw, H / vh), dw = vw * s, dh = vh * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
+  calc.width = W; calc.height = H; calc.style.left = 0; calc.style.top = 0; calc.style.width = W + 'px'; calc.style.height = H + 'px';
+  const g = calc.getContext('2d'); g.clearRect(0, 0, W, H); g.save(); if (mirror){ g.translate(W, 0); g.scale(-1, 1); } g.drawImage(video, ox, oy, dw, dh); g.restore();
+  g.fillStyle = '#ffd23f'; g.strokeStyle = '#ffd23f'; g.lineWidth = 2;
+  calPts.forEach((p, i) => { const x = ox + (mirror ? 1 - p[0] : p[0]) * dw, y = oy + p[1] * dh; g.beginPath(); g.arc(x, y, 8, 0, 6.2832); g.fill(); g.fillText(i + 1, x + 12, y - 8); });
+  calc._r = {ox, oy, dw, dh};
+}
+function calStart(){
+  calPts = []; cal.style.display = 'block'; calmsg.style.display = 'block'; calmsg.textContent = 'Tocá la esquina ' + NOMBRES[0] + ' de la pared / proyección';
+  calLoop();
+}
+let calRAF = 0;
+function calLoop(){ if (!calPts) return; calDraw(); calRAF = requestAnimationFrame(calLoop); }
+calc.addEventListener('pointerdown', e => {
+  if (!calPts) return; const r = calc._r; let u = (e.clientX - r.ox) / r.dw, v = (e.clientY - r.oy) / r.dh; if (mirror) u = 1 - u;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return; calPts.push([u, v]);
+  if (calPts.length < 4) calmsg.textContent = 'Tocá la esquina ' + NOMBRES[calPts.length];
+  else {
+    const h = homog(calPts, [[0, 0], [W, 0], [W, H], [0, H]]);
+    if (h){ Hm = h; try { localStorage.setItem('luz_cal', JSON.stringify(h)); } catch(e){} }
+    calPts = null; cancelAnimationFrame(calRAF); cal.style.display = 'none'; calmsg.style.display = 'none';
+  }
+});
+$('bCal').addEventListener('click', () => { if (!camOk) return; if (Hm && confirm('Ya hay una calibración. ¿Borrarla y usar la cámara completa?\n(Cancelar = calibrar de nuevo)')){ Hm = null; try { localStorage.removeItem('luz_cal'); } catch(e){} return; } calStart(); });
+
+/* ===== pintura ===== */
+const CELL = 14; let wet = new Float32Array(1), gw = 1, gh = 1; let drips = [];
+function initWet(){ gw = Math.ceil(W / CELL); gh = Math.ceil(H / CELL); wet = new Float32Array(gw * gh); }
+initWet(); addEventListener('resize', initWet);
+function spray(x, y, R, dens, hue){
+  pctx.fillStyle = `hsla(${hue},95%,58%,.5)`;
+  for (let i = 0; i < dens; i++){
+    const a = Math.random() * 6.2832, r = R * Math.sqrt(-2 * Math.log(1 - Math.random() * .999)) * .42, sz = .7 + Math.random() * 1.6;
+    pctx.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, sz, sz);
+  }
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  if (cx >= 0 && cy >= 0 && cx < gw && cy < gh){
+    const i = cy * gw + cx; wet[i] += dens * .7;
+    if (wet[i] > 320 && Math.random() < .06){ wet[i] -= 160; drips.push({x:x + (Math.random() - .5) * R * .5, y:y + R * .15, v:50 + Math.random() * 60, w:1.4 + Math.random() * 2.2, hue, len:50 + Math.random() * 190, run:0}); }
+  }
+}
+function dripsStep(dt){
+  for (let i = drips.length - 1; i >= 0; i--){
+    const d = drips[i], dy = d.v * dt; d.run += dy;
+    pctx.fillStyle = `hsla(${d.hue},95%,52%,.9)`; pctx.fillRect(d.x - d.w/2, d.y, d.w, dy + 1);
+    d.y += dy; d.v *= (1 - dt * 1.1);
+    if (d.v < 3 || d.run > d.len){ pctx.beginPath(); pctx.arc(d.x, d.y, d.w * .8, 0, 6.2832); pctx.fill(); drips.splice(i, 1); }
+  }
+  for (let i = 0; i < wet.length; i++) wet[i] *= (1 - dt * .15);
+}
+
+/* ===== seguimiento de luces ===== */
+let tracks = [], nextId = 0, lastVT = -1, blobsN = 0, fps = 0, fr = 0, fpsT = performance.now();
+const PAL = [12, 195, 50, 300];
+function detectar(now){
+  if (!camOk || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const dh = Math.round(GW * video.videoHeight / video.videoWidth) || 180;
+  if (dc.width !== GW || dc.height !== dh){ dc.width = GW; dc.height = dh; }
+  dctx.drawImage(video, 0, 0, GW, dh);
+  const bl = detectBlobs(dctx.getImageData(0, 0, GW, dh), TH); blobsN = bl.length; feed(bl, GW, dh, now);
+}
+function feed(bl, gw_, gh_, now){
+  const used = new Set();
+  for (const b of bl){
+    const [sx, sy] = mapPt(b.x / gw_, b.y / gh_);
+    let best = null, bd = 1e9;
+    for (const t of tracks){ if (used.has(t)) continue; const d = Math.hypot(t.x - sx, t.y - sy); if (d < bd){ bd = d; best = t; } }
+    const lim = Math.max(W, H) * .18;
+    let t;
+    if (best && bd < lim){ t = best; t.px = now - t.seen < 160 ? t.x : null; t.py = t.px === null ? null : t.y; t.x += (sx - t.x) * .7; t.y += (sy - t.y) * .7; t.s += (Math.sqrt(b.area) - t.s) * .4; }
+    else { const slot = tracks.length < 4 ? [0,1,2,3].find(i => !tracks.some(q => q.slot === i)) ?? 0 : 0; t = {id: nextId++, slot, x: sx, y: sy, px: null, py: null, s: Math.sqrt(b.area), hue: null, seen: now}; tracks.push(t); }
+    if (b.hue !== null) t.hue = t.hue === null ? b.hue : t.hue + ((((b.hue - t.hue) + 540) % 360) - 180) * .3;
+    t.seen = now; t.live = true; used.add(t);
+  }
+  tracks = tracks.filter(t => now - t.seen < 300);
+}
+
+/* ===== controles ===== */
+let desvanece = false, held = false, colMode = 0, rainbow = 0;
+const COLN = ['Color: de la luz', 'Color: fijo por luz', 'Color: arcoíris'];
+$('bCol').addEventListener('click', () => { colMode = (colMode + 1) % 3; $('bCol').textContent = COLN[colMode]; });
+$('bModo').addEventListener('click', () => { desvanece = !desvanece; $('bModo').textContent = desvanece ? 'Se desvanece' : 'Se acumula'; });
+$('bBorrar').addEventListener('click', () => { pctx.clearRect(0, 0, W, H); drips.length = 0; wet.fill(0); });
+$('bCam').addEventListener('click', async () => { facing = facing === 'user' ? 'environment' : 'user'; try { await iniciarCamara(); } catch(e){ facing = facing === 'user' ? 'environment' : 'user'; } });
+$('bOjo').addEventListener('click', () => { const on = hud.style.display !== 'block'; hud.style.display = on ? 'block' : 'none'; video.style.opacity = on ? .45 : 0; video.style.transform = mirror && !Hm ? 'scaleX(-1)' : 'none'; });
+$('sens').addEventListener('input', e => { TH = +e.target.value; });
+addEventListener('pointerdown', e => { if (e.target.closest('#barra') || cal.style.display === 'block') return; held = true; ptr(e); });
+addEventListener('pointermove', e => { if (held) ptr(e); });
+addEventListener('pointerup', () => { held = false; tracks = tracks.filter(t => t.id !== 'ptr'); });
+function ptr(e){ const now = performance.now(); let t = tracks.find(q => q.id === 'ptr'); if (!t){ t = {id:'ptr', slot:0, x:e.clientX, y:e.clientY, px:null, py:null, s:5, hue:null, seen:now}; tracks.push(t); } else { t.px = t.x; t.py = t.y; t.x = e.clientX; t.y = e.clientY; } t.seen = now; t.live = true; }
+
+/* ===== loop ===== */
+let last = performance.now();
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; fr++;
+  if (now - fpsT > 1000){ fps = fr; fr = 0; fpsT = now; }
+  if (!calPts) detectar(now);
+  if (desvanece){ pctx.globalCompositeOperation = 'destination-out'; pctx.fillStyle = 'rgba(0,0,0,.012)'; pctx.fillRect(0, 0, W, H); pctx.globalCompositeOperation = 'source-over'; }
+  octx.clearRect(0, 0, W, H); rainbow = (rainbow + dt * 60) % 360;
+  for (const t of tracks){
+    if (!t.live || now - t.seen > 120) { t.px = null; continue; }
+    const ref = Math.min(W, H), rel = 5 / Math.max(1.5, t.s);
+    const R = Math.max(ref * .012, Math.min(ref * .14, ref * .035 * rel * rel)), dens = Math.round(55 * Math.min(1.6, 1 / Math.max(.6, rel)));
+    const hue = colMode === 2 ? (rainbow + t.slot * 90) % 360 : colMode === 0 && t.hue !== null ? t.hue : PAL[t.slot % 4];
+    const dist = t.px === null ? 0 : Math.hypot(t.x - t.px, t.y - t.py), steps = Math.max(1, Math.min(40, Math.ceil(dist / (R * .35))));
+    for (let i = 1; i <= steps; i++){ const k = i / steps; spray(t.px === null ? t.x : t.px + (t.x - t.px) * k, t.px === null ? t.y : t.py + (t.y - t.py) * k, R, Math.max(8, Math.round(dens / steps * (steps > 1 ? 1.6 : 1))), hue); }
+    t.px = t.x; t.py = t.y; t.live = false;
+    if (hud.style.display === 'block'){ octx.strokeStyle = '#00ff88'; octx.lineWidth = 2; octx.beginPath(); octx.arc(t.x, t.y, Math.max(10, t.s * 3), 0, 6.2832); octx.stroke(); octx.fillStyle = '#00ff88'; octx.font = '12px system-ui'; octx.fillText('luz ' + t.id + (t.hue !== null ? ' · tono ' + Math.round(t.hue) : ' · sin color (IR/blanca)'), t.x + 14, t.y - 10); }
+  }
+  dripsStep(dt);
+  if (hud.style.display === 'block') hud.textContent = `fps ${fps}\npuntos de luz ${blobsN}\numbral ${TH}\ncalibrada ${Hm ? 'sí' : 'no'}`;
+}
+$('btn').addEventListener('click', async () => {
+  $('btn').disabled = true; estado.textContent = 'Abriendo cámara…';
+  try { await iniciarCamara(); } catch(e){ estado.textContent = 'No pude abrir la cámara. Podés pintar con el dedo o el mouse.'; await new Promise(r => setTimeout(r, 1800)); }
+  try { await document.documentElement.requestFullscreen?.(); } catch(e){}
+  $('inicio').remove(); $('barra').style.display = 'flex'; resize();
+});
+window.__luz = {detectBlobs, feed, get tracks(){ return tracks; }, setCam(v){ camOk = v; }, homog, solve8};
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

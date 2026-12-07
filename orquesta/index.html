@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORQUESTA DE CELULARES · PANTALLA</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0a14;color:#fff;font-family:system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #inicio{position:fixed;inset:0;z-index:10;background:#0b0a14;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  #inicio h1{letter-spacing:.3em;font-size:18px;margin:0 0 10px}
+  #inicio p{opacity:.7;max-width:420px;line-height:1.5;font-size:14px;margin:0 0 22px}
+  .b{font-size:15px;padding:14px 30px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;letter-spacing:.08em;cursor:pointer}
+  #qrbox{position:fixed;left:18px;top:18px;z-index:5;display:none;background:#fff;color:#000;padding:10px 10px 6px;border-radius:12px;text-align:center;font-size:11px;max-width:190px}
+  #qrbox svg{width:170px;height:170px;display:block}
+  #qrbox div{word-break:break-all;opacity:.6;margin-top:4px}
+  #tools{position:fixed;right:14px;bottom:14px;z-index:5;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  #tools button{height:38px;padding:0 14px;border-radius:999px;border:1px solid #fff8;background:#0008;color:#fff;font-size:13px;cursor:pointer}
+  #estado{position:fixed;left:18px;bottom:14px;z-index:5;font-size:12px;opacity:.6}
+  #marca{position:fixed;right:16px;top:14px;z-index:5;font-weight:900;letter-spacing:.3em;font-size:11px;opacity:.7;border:1px solid #fff9;padding:4px 8px 4px 11px;border-radius:4px}
+</style>
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script src="config.js"></script>
+<script src="orq.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="qrbox"><div style="opacity:1;font-weight:700;font-size:12px;margin-bottom:4px">ESCANEÁ Y TOCÁ</div><span id="qr"></span><div id="url"></div></div>
+<div id="marca"></div>
+<div id="tools"><button id="bSpk">Parlante: solo base</button><button id="bFs">Pantalla completa</button><button id="bSim">+ Celu de prueba</button></div>
+<div id="estado"></div>
+<div id="inicio">
+  <h1 id="tt"></h1>
+  <p id="st"></p>
+  <button class="b" id="btn">EMPEZAR</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+$('tt').textContent = ORQ.titulo; $('st').textContent = ORQ.subtitulo + '. Pantalla grande + parlante: tocá EMPEZAR y mostrá el QR.';
+if (ORQ.marca) $('marca').textContent = ORQ.marca; else $('marca').remove();
+const cv = $('c'), g = cv.getContext('2d');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+addEventListener('resize', resize); resize();
+
+/* ===== estado ===== */
+let ac = null, out = null, peer = null, epoch = 0, nextStep = 0, running = false, speaker = false;
+const sd = 60 / ORQ.bpm / 4;                 // segundos por semicorchea
+let wasDrop = false, players = [], energy = 0, dropUntil = 0, drops = 0, pulse = 0, visQ = [], ripples = [], parts = [], flash = 0, lvl = 0, seq = 0;
+const toAC = ms => ac.currentTime + (ms - Date.now()) / 1000;
+
+/* ===== audio: base ===== */
+function nivel(){ const n = players.length; return Math.min(4, (n >= 1) + (n >= 2) + (n >= 3) + (n >= 5)); }
+function playStep(s, at, tMs){
+  const s16 = s % 16, bar = Math.floor(s / 16), inDrop = s < dropUntil; lvl = inDrop ? 4 : nivel();
+  if (s16 % 4 === 0 || (inDrop && s16 === 14)){ Orq.kick(ac, out, at); visQ.push({t: tMs, k: 'kick'}); }
+  if (s16 % 4 === 2) Orq.hat(ac, out, at);
+  if (lvl >= 1 && (s16 === 4 || s16 === 12)) Orq.clap(ac, out, at);
+  if (lvl >= 2 && [0, 3, 6, 8, 11, 14].includes(s16)) Orq.bass(ac, out, at, ORQ.tonica - 12 + [0, 0, 3, -2][bar % 4], sd * 1.6);
+  if (lvl >= 3 && s16 === 0) Orq.pad(ac, out, at, (bar % 2 ? [3, 7, 10] : [0, 3, 7]).map(x => ORQ.tonica + x), sd * 16 * .98);
+  if (lvl >= 4 && s16 % 2 === 1) Orq.hat(ac, out, at, .1);
+  if (inDrop && s16 % 4 === 0) Orq.voice(ac, out, at, 1, ORQ.tonica + 24 + ORQ.escala[(s / 4 | 0) % 5], .5);
+}
+function sched(){
+  if (!running) return;
+  const now = Date.now();
+  for (;;){
+    const t = epoch + nextStep * sd * 1000, at = ac.currentTime + (t - now) / 1000;
+    if (at > ac.currentTime + .15) break;
+    playStep(nextStep, Math.max(at, ac.currentTime + .005), t); nextStep++;
+  }
+}
+
+/* ===== jugadores ===== */
+function addPlayer(conn){
+  const i = seq++, p = {id: i, conn, inst: i % Orq.INST.length, color: ORQ.colores[i % ORQ.colores.length], taps: 0, last: 0, gone: false};
+  players.push(p);
+  const hello = () => conn.send({t: 'hello', id: p.id, inst: p.inst, color: p.color, bpm: ORQ.bpm, epoch, tonica: ORQ.tonica, escala: ORQ.escala, speaker, premio: ORQ.premio, whatsapp: ORQ.whatsapp, titulo: ORQ.titulo});
+  conn.on('open', hello);
+  conn.on('data', d => { if (!d) return;
+    if (d.t === 'ping') conn.send({t: 'pong', c: d.c, h: Date.now()});
+    else if (d.t === 'n'){ onNote(p, +d.p || 0, +d.s || 0); } });
+  const bye = () => { p.gone = true; players = players.filter(x => x !== p); };
+  conn.on('close', bye); conn.on('error', bye);
+}
+function onNote(p, pad, s){
+  p.taps++; p.last = Date.now();
+  const tMs = epoch + s * sd * 1000;
+  if (speaker && ac){ const at = Math.max(toAC(tMs), ac.currentTime + .005); Orq.voice(ac, out, at, p.inst, Orq.noteFor(p.inst, pad, ORQ.tonica, ORQ.escala)); }
+  visQ.push({t: tMs, k: 'note', p, pad});
+  if (s >= dropUntil) energy = Math.min(ORQ.metaEnergia, energy + ORQ.subeporToque);
+}
+function broadcast(m){ for (const p of players) try { if (p.conn.open) p.conn.send(m); } catch(e){} }
+setInterval(() => { if (running) broadcast({t: 'st', e: Math.round(energy), lv: lvl, n: players.length, drops}); }, 400);
+
+function iniciarPeer(){
+  const id = 'orq-' + Math.random().toString(36).slice(2, 6);
+  try { peer = new Peer(id, Orq.peerOpts()); } catch(e){ $('estado').textContent = 'No cargó PeerJS'; return; }
+  peer.on('open', pid => {
+    const srv = new URLSearchParams(location.search).get('srv');
+    const url = new URL('celu.html?id=' + pid + (srv ? '&srv=' + srv : ''), location.href).href; $('url').textContent = url;
+    try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); $('qr').innerHTML = qr.createSvgTag(4, 0); } catch(e){ $('qr').textContent = 'QR'; }
+    $('qrbox').style.display = 'block'; $('estado').textContent = 'Listo · ' + pid;
+  });
+  peer.on('connection', addPlayer);
+  peer.on('error', e => { if (e.type === 'unavailable-id') iniciarPeer(); else $('estado').textContent = 'Sin conexión (' + e.type + ')'; });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch(e){} });
+}
+
+/* ===== arranque ===== */
+$('btn').addEventListener('click', async () => {
+  ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac);
+  epoch = Date.now() + 500; nextStep = 0; running = true; setInterval(sched, 25);
+  $('inicio').remove(); $('tools').style.display = 'flex'; iniciarPeer();
+  try { document.documentElement.requestFullscreen?.(); } catch(e){}
+});
+$('bSpk').addEventListener('click', () => { speaker = !speaker; $('bSpk').textContent = speaker ? 'Parlante: base + celus' : 'Parlante: solo base'; broadcast({t: 'mode', speaker}); });
+$('bFs').addEventListener('click', () => { try { document.documentElement.requestFullscreen?.(); } catch(e){} });
+$('bSim').addEventListener('click', () => { // celu de prueba interno, para ver la pantalla sin celulares
+  const i = seq++, p = {id: i, conn: {open: false, send(){}}, inst: i % 5, color: ORQ.colores[i % ORQ.colores.length], taps: 0, last: 0, sim: true}; players.push(p);
+  setInterval(() => { if (!running || !players.includes(p)) return; const s = Math.ceil((Date.now() + 80 - epoch) / (sd * 1000)); if (Math.random() < .6) onNote(p, Math.random() * 6 | 0, s); }, 330 + i * 70);
+});
+
+/* ===== dibujo ===== */
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const nowMs = Date.now();
+  const stepNow = running ? Math.floor((nowMs - epoch) / (sd * 1000)) : 0;
+  let inDrop = running && stepNow < dropUntil;
+  if (running && !inDrop && energy >= ORQ.metaEnergia){ dropUntil = (Math.floor(stepNow / 16) + 1) * 16 + 32; drops++; flash = 1; inDrop = true; broadcast({t: 'drop', n: drops}); }
+  if (inDrop) energy = ORQ.metaEnergia; else if (wasDrop) energy = 0; else energy = Math.max(0, energy - ORQ.bajaPorSeg * dt);
+  wasDrop = inDrop;
+  while (visQ.length && visQ[0].t <= nowMs){ const v = visQ.shift();
+    if (v.k === 'kick') pulse = 1;
+    else if (v.k === 'note') note(v.p, v.pad); }
+  pulse = Math.max(0, pulse - dt * 4); flash = Math.max(0, flash - dt * .8);
+  const cx = W / 2, cy = H / 2 + 10, R = Math.min(W, H) * .22, R2 = Math.min(W, H) * .4;
+  const hue = (stepNow * 4) % 360;
+  g.fillStyle = '#0b0a14'; g.fillRect(0, 0, W, H);
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7); gr.addColorStop(0, `hsla(${hue},70%,${14 + pulse * 10}%,1)`); gr.addColorStop(1, '#0b0a14'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // anillo de 16 pasos
+  const cur = ((stepNow % 16) + 16) % 16;
+  for (let i = 0; i < 16; i++){ const a = i / 16 * 6.2832 - 1.5708, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, on = i === cur && running;
+    g.beginPath(); g.arc(x, y, on ? 9 : (i % 4 === 0 ? 5 : 3), 0, 6.2832); g.fillStyle = on ? '#fff' : (i % 4 === 0 ? '#ffffff88' : '#ffffff33'); g.fill(); }
+  // energía: arco
+  g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = '#ffffff22'; g.beginPath(); g.arc(cx, cy, R * .78, -2.2, .65 + 1.5708 * 0); g.stroke();
+  g.strokeStyle = `hsl(${40 + energy * 1.2},95%,60%)`; g.beginPath(); g.arc(cx, cy, R * .78, -2.2, -2.2 + (2.2 + .65) * energy / ORQ.metaEnergia); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 ' + Math.round(R * .3) + 'px system-ui'; g.fillText(players.length + (players.length === 1 ? ' celu' : ' celus'), cx, cy + R * .08);
+  g.font = '600 ' + Math.round(R * .11) + 'px system-ui'; g.globalAlpha = .6; g.fillText(running ? (stepNow < dropUntil && dropUntil ? '¡DROP!' : 'llenen la barra') : '', cx, cy + R * .3); g.globalAlpha = 1;
+  // jugadores
+  const N = Math.max(1, players.length);
+  players.forEach((p, i) => { const a = i / N * 6.2832 - 1.5708; p.x = cx + Math.cos(a) * R2; p.y = cy + Math.sin(a) * R2 * .8;
+    const act = Math.max(0, 1 - (nowMs - p.last) / 500);
+    g.beginPath(); g.arc(p.x, p.y, 16 + act * 10, 0, 6.2832); g.fillStyle = p.color + (act > .1 ? 'ff' : '88'); g.fill();
+    g.fillStyle = '#fff'; g.font = '600 12px system-ui'; g.textAlign = 'center'; g.fillText(Orq.INST[p.inst].n, p.x, p.y + 34); });
+  // ondas y partículas
+  for (let i = ripples.length - 1; i >= 0; i--){ const r = ripples[i]; r.t += dt; const k = r.t / .9; if (k >= 1){ ripples.splice(i, 1); continue; }
+    g.strokeStyle = r.c; g.globalAlpha = 1 - k; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, 18 + k * 90, 0, 6.2832); g.stroke(); g.globalAlpha = 1; }
+  for (let i = parts.length - 1; i >= 0; i--){ const q = parts[i]; q.t += dt * 1.6; if (q.t >= 1){ parts.splice(i, 1); continue; }
+    const x = q.x0 + (cx - q.x0) * q.t, y = q.y0 + (cy - q.y0) * q.t - Math.sin(q.t * 3.1416) * 40; g.fillStyle = q.c; g.globalAlpha = 1 - q.t * .6; g.beginPath(); g.arc(x, y, 6 - q.t * 3, 0, 6.2832); g.fill(); g.globalAlpha = 1; }
+  // capas
+  const L = ['Base', 'Aplausos', 'Bajo', 'Acordes', 'Brillo'];
+  g.font = '600 13px system-ui'; L.forEach((n, i) => { const on = running && (i === 0 || lvl >= i); g.fillStyle = on ? '#fff' : '#ffffff33'; g.textAlign = 'center'; g.fillText((on ? '● ' : '○ ') + n, W / 2 + (i - 2) * 110, H - 22); });
+  if (flash > 0){ g.fillStyle = `rgba(255,255,255,${flash * .5})`; g.fillRect(0, 0, W, H); }
+  if (running){ g.fillStyle = '#fff8'; g.textAlign = 'center'; g.font = '700 14px system-ui'; g.fillText(ORQ.titulo + (drops ? ' · drops: ' + drops : ''), W / 2, 34); }
+}
+function note(p, pad){ if (!p.x) return; ripples.push({x: p.x, y: p.y, t: 0, c: p.color}); for (let i = 0; i < 2; i++) parts.push({x0: p.x, y0: p.y, t: Math.random() * .1, c: p.color}); }
+requestAnimationFrame(frame);
+window.__orq = {get players(){ return players; }, get energy(){ return energy; }, get drops(){ return drops; }, get running(){ return running; }};
+</script>
+</body>
+</html>

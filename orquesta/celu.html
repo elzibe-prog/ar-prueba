@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ORQUESTA · CELU</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0a14;color:#fff;font-family:system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;gap:8px}
+  #top{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700}
+  #dot{width:18px;height:18px;border-radius:50%;background:#555}
+  #info{margin-left:auto;font-size:12px;opacity:.7;font-weight:500}
+  #steps{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+  #steps i{height:6px;border-radius:3px;background:#ffffff22}
+  #steps i.on{background:#fff}
+  #steps i.q{background:#ffffff55}
+  #bar{height:10px;border-radius:6px;background:#ffffff22;overflow:hidden}
+  #bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff4d6d);transition:width .3s}
+  #pads{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:10px;min-height:0}
+  .pad{border-radius:18px;border:2px solid #ffffff44;background:#ffffff10;display:flex;align-items:flex-end;justify-content:flex-start;padding:10px;font-size:13px;opacity:.95;transition:background .08s}
+  .pad.hit{background:var(--c);border-color:#fff;transform:scale(.97)}
+  #msg{text-align:center;font-size:12px;opacity:.7;min-height:16px}
+  #cover{position:fixed;inset:0;z-index:10;background:#0b0a14;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px}
+  #cover h1{letter-spacing:.2em;font-size:16px;margin:0 0 10px}
+  #cover p{opacity:.75;max-width:320px;line-height:1.5;font-size:14px;margin:0 0 20px}
+  #cover button,#cover a{font-size:15px;padding:14px 30px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;letter-spacing:.08em;text-decoration:none;margin-top:10px}
+  #drop{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;background:#ffd23fee;color:#111;text-align:center;padding:26px;font-weight:800}
+  #drop h1{font-size:44px;margin:0 0 10px}
+  #drop p{font-size:16px;font-weight:600;max-width:300px}
+</style>
+<script src="peerjs.min.js"></script>
+<script src="config.js"></script>
+<script src="orq.js"></script>
+</head>
+<body>
+<div id="app" style="visibility:hidden">
+  <div id="top"><span id="dot"></span><span id="inst">—</span><span id="info"></span></div>
+  <div id="steps"></div>
+  <div id="bar"><b id="eb"></b></div>
+  <div id="pads"></div>
+  <div id="msg"></div>
+</div>
+<div id="cover"><h1>ORQUESTA</h1><p id="cp">Vas a ser un instrumento. Tocá los pads al ritmo de la pantalla: <b>nada suena mal</b>.<br><br>Subí el volumen del celu.</p><button id="go">ENTRAR</button></div>
+<div id="drop"><h1>¡DROP!</h1><p id="premio"></p><a id="wa" style="display:none;color:#111;border-color:#111" href="#">Hablar por WhatsApp</a><button id="okd" style="border:1.5px solid #111;background:transparent;color:#111;font-size:15px;padding:12px 26px;border-radius:999px;margin-top:14px">SEGUIR TOCANDO</button></div>
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search), target = q.get('id');
+let ac = null, out = null, conn = null, me = null, offset = 0, epoch = 0, sd = .15, speaker = false, ready = false;
+const stepsEl = $('steps'); for (let i = 0; i < 16; i++) stepsEl.appendChild(document.createElement('i'));
+const padEls = [];
+function msg(t){ $('msg').textContent = t || ''; }
+
+$('go').addEventListener('click', async () => {
+  if (!target){ $('cp').textContent = 'Escaneá el QR de la pantalla grande.'; return; }
+  $('go').disabled = true; msg('');
+  ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac);
+  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch(e){}
+  const peer = new Peer(undefined, Orq.peerOpts());
+  peer.on('error', e => { $('cp').textContent = 'No pude conectar (' + e.type + ')'; $('go').disabled = false; });
+  peer.on('open', () => {
+    conn = peer.connect(target, {reliable: true});
+    conn.on('open', () => $('cp').textContent = 'Conectando…');
+    conn.on('data', onData);
+    conn.on('close', () => { msg('Desconectado. Recargá para volver a entrar.'); });
+  });
+});
+function sync(){ let best = null, n = 0;
+  const one = () => { conn.send({t: 'ping', c: Date.now()}); };
+  window._pongs = []; one(); const iv = setInterval(() => { if (++n > 7){ clearInterval(iv); return; } one(); }, 150); }
+function onData(d){
+  if (!d) return;
+  if (d.t === 'hello'){
+    me = d; epoch = d.epoch; sd = 60 / d.bpm / 4; speaker = d.speaker; $('cover').style.display = 'none'; $('app').style.visibility = 'visible';
+    document.documentElement.style.setProperty('--c', d.color); $('dot').style.background = d.color; $('inst').textContent = Orq.INST[d.inst % 5].n;
+    $('premio').textContent = d.premio || '';
+    if (d.whatsapp){ $('wa').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola! Participé de la ' + (d.titulo || 'orquesta') + ' 🎶'); $('wa').style.display = 'inline-block'; }
+    build(); sync(); ready = true; tick(); showMode();
+  } else if (d.t === 'pong'){
+    const t1 = Date.now(), rtt = t1 - d.c, off = d.h - (d.c + rtt / 2);
+    (window._pongs = window._pongs || []).push({rtt, off}); const b = window._pongs.reduce((a, c) => c.rtt < a.rtt ? c : a); offset = b.off; $('info').textContent = 'sync ' + Math.round(b.rtt) + ' ms';
+  } else if (d.t === 'mode'){ speaker = d.speaker; showMode(); }
+  else if (d.t === 'st'){ $('eb').style.width = Math.min(100, d.e) + '%'; }
+  else if (d.t === 'drop'){ $('drop').style.display = 'flex'; setTimeout(() => { $('drop').style.display = 'none'; }, 6000); setTimeout(() => $('drop').style.display = 'none', 6000); try { navigator.vibrate?.([80, 40, 80, 40, 200]); } catch(e){} }
+}
+function showMode(){ msg(speaker ? 'Suena en el parlante del lugar' : 'Suena en tu celu'); }
+$('okd').addEventListener('click', () => { $('drop').style.display = 'none'; });
+
+function build(){
+  const P = $('pads'); P.innerHTML = ''; padEls.length = 0;
+  for (let i = 0; i < 6; i++){ const e = document.createElement('div'); e.className = 'pad'; e.textContent = i + 1; P.appendChild(e); padEls.push(e);
+    e.addEventListener('pointerdown', ev => { ev.preventDefault(); hit(i); }); }
+}
+function hit(i){
+  if (!ready || !conn || !conn.open) return;
+  const lead = speaker ? 260 : 45, hostNow = Date.now() + offset, sf = (hostNow + lead - epoch) / (sd * 1000), s = Math.ceil(sf);
+  const delay = Math.max(.005, (epoch + s * sd * 1000 - offset - Date.now()) / 1000);
+  if (!speaker) Orq.voice(ac, out, ac.currentTime + delay, me.inst, Orq.noteFor(me.inst, i, me.tonica, me.escala));
+  conn.send({t: 'n', p: i, s});
+  const e = padEls[i]; e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 90);
+  try { navigator.vibrate?.(12); } catch(err){}
+}
+function tick(){
+  requestAnimationFrame(tick);
+  const cur = (Math.floor((Date.now() + offset - epoch) / (sd * 1000)) % 16 + 16) % 16, els = stepsEl.children;
+  for (let i = 0; i < 16; i++){ els[i].className = i === cur ? 'on' : (i % 4 === 0 ? 'q' : ''); }
+}
+window.__celu = {hit, get offset(){ return offset; }, get ready(){ return ready; }};
+</script>
+</body>
+</html>

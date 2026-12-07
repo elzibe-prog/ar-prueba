@@ -34,9 +34,12 @@
 <div id="calmsg"></div>
 <div id="barra">
   <button id="bCam">Cámara ↔</button>
+  <select id="selCam" style="height:40px;border-radius:999px;border:1px solid #fff8;background:#0007;color:#fff;font-size:13px;padding:0 10px;max-width:220px"></select>
   <button id="bCol">Color: de la luz</button>
   <button id="bModo">Se acumula</button>
   <button id="bBorrar">Borrar</button>
+  <button id="bIR">Solo IR: no</button>
+  <button id="bFondo">Aprender fondo</button>
   <button id="bCal">Calibrar pared</button>
   <label>Sensibilidad <input id="sens" type="range" min="130" max="254" value="225"></label>
   <button id="bOjo">👁 Ver detección</button>
@@ -65,11 +68,21 @@ addEventListener('resize', resize); resize();
 
 /* ===== cámara ===== */
 let mirror = true, facing = 'user', stream = null, camOk = false;
+let devId = null;
+async function listarCamaras(){
+  try {
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), sel = $('selCam');
+    sel.innerHTML = '<option value="">Cámara automática</option>' + ds.map((d, i) => '<option value="' + d.deviceId + '">' + (d.label || 'Cámara ' + (i + 1)) + '</option>').join('');
+    sel.value = devId || '';
+  } catch(e){}
+}
+$('selCam').addEventListener('change', async e => { devId = e.target.value || null; try { await iniciarCamara(); } catch(err){ estado.textContent = 'No pude abrir esa cámara'; } });
 async function iniciarCamara(){
   if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+  const v = devId ? {deviceId:{exact:devId}, width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}} : {facingMode:facing, width:{ideal:1280}, height:{ideal:720}};
+  stream = await navigator.mediaDevices.getUserMedia({video:v, audio:false});
   video.srcObject = stream; await video.play();
-  mirror = facing === 'user'; camOk = true;
+  mirror = !devId && facing === 'user'; camOk = true; listarCamaras();
   try { // bajar exposición: el punto de luz resalta más
     const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
     if (cap.exposureCompensation) await tr.applyConstraints({advanced:[{exposureCompensation: cap.exposureCompensation.min}]});
@@ -197,9 +210,14 @@ function detectar(now){
   const dh = Math.round(GW * video.videoHeight / video.videoWidth) || 180;
   if (dc.width !== GW || dc.height !== dh){ dc.width = GW; dc.height = dh; }
   dctx.drawImage(video, 0, 0, GW, dh);
-  const bl = detectBlobs(dctx.getImageData(0, 0, GW, dh), TH); blobsN = bl.length; feed(bl, GW, dh, now);
+  const bl = detectBlobs(dctx.getImageData(0, 0, GW, dh), TH); feed(bl, GW, dh, now);
 }
+let soloIR = false, fondo = [], learning = 0;
+function esIR(b){ return b.hue === null || (b.hue >= 235 && b.hue <= 330); }   // violeta / blanco-violeta; descarta rojo, verde, azul puro, amarillo
 function feed(bl, gw_, gh_, now){
+  if (learning > now){ for (const b of bl) if (!fondo.some(f => Math.hypot(f.x - b.x, f.y - b.y) < 6)) fondo.push({x: b.x, y: b.y}); bl = []; }
+  else bl = bl.filter(b => !fondo.some(f => Math.hypot(f.x - b.x, f.y - b.y) < 8) && (!soloIR || esIR(b)));
+  blobsN = bl.length;
   const used = new Set();
   for (const b of bl){
     const [sx, sy] = mapPt(b.x / gw_, b.y / gh_);
@@ -223,6 +241,12 @@ $('bModo').addEventListener('click', () => { desvanece = !desvanece; $('bModo').
 $('bBorrar').addEventListener('click', () => { pctx.clearRect(0, 0, W, H); drips.length = 0; wet.fill(0); });
 $('bCam').addEventListener('click', async () => { facing = facing === 'user' ? 'environment' : 'user'; try { await iniciarCamara(); } catch(e){ facing = facing === 'user' ? 'environment' : 'user'; } });
 $('bOjo').addEventListener('click', () => { const on = hud.style.display !== 'block'; hud.style.display = on ? 'block' : 'none'; video.style.opacity = on ? .45 : 0; video.style.transform = mirror && !Hm ? 'scaleX(-1)' : 'none'; });
+$('bIR').addEventListener('click', () => { soloIR = !soloIR; $('bIR').textContent = 'Solo IR: ' + (soloIR ? 'sí' : 'no'); });
+$('bFondo').addEventListener('click', () => {
+  if (fondo.length){ fondo = []; $('bFondo').textContent = 'Aprender fondo'; return; }
+  $('bFondo').textContent = 'Apagá tu luz… aprendiendo'; learning = performance.now() + 2500;
+  setTimeout(() => { $('bFondo').textContent = fondo.length ? 'Fondo: ' + fondo.length + ' luces ignoradas (tocá para borrar)' : 'No vi luces de fondo'; }, 2600);
+});
 $('sens').addEventListener('input', e => { TH = +e.target.value; });
 addEventListener('pointerdown', e => { if (e.target.closest('#barra') || cal.style.display === 'block') return; held = true; ptr(e); });
 addEventListener('pointermove', e => { if (held) ptr(e); });
@@ -249,7 +273,7 @@ function tick(now){
     if (hud.style.display === 'block'){ octx.strokeStyle = '#00ff88'; octx.lineWidth = 2; octx.beginPath(); octx.arc(t.x, t.y, Math.max(10, t.s * 3), 0, 6.2832); octx.stroke(); octx.fillStyle = '#00ff88'; octx.font = '12px system-ui'; octx.fillText('luz ' + t.id + (t.hue !== null ? ' · tono ' + Math.round(t.hue) : ' · sin color (IR/blanca)'), t.x + 14, t.y - 10); }
   }
   dripsStep(dt);
-  if (hud.style.display === 'block') hud.textContent = `fps ${fps}\npuntos de luz ${blobsN}\numbral ${TH}\ncalibrada ${Hm ? 'sí' : 'no'}`;
+  if (hud.style.display === 'block') hud.textContent = `fps ${fps}\npuntos de luz ${blobsN}\numbral ${TH}\nsolo IR ${soloIR ? 'sí' : 'no'} · fondo ${fondo.length}\ncalibrada ${Hm ? 'sí' : 'no'}`;
 }
 $('btn').addEventListener('click', async () => {
   $('btn').disabled = true; estado.textContent = 'Abriendo cámara…';
@@ -257,7 +281,7 @@ $('btn').addEventListener('click', async () => {
   try { await document.documentElement.requestFullscreen?.(); } catch(e){}
   $('inicio').remove(); $('barra').style.display = 'flex'; resize();
 });
-window.__luz = {detectBlobs, feed, get tracks(){ return tracks; }, setCam(v){ camOk = v; }, homog, solve8};
+window.__luz = {setIR(v){soloIR=v}, get fondo(){return fondo},detectBlobs, feed, get tracks(){ return tracks; }, setCam(v){ camOk = v; }, homog, solve8};
 requestAnimationFrame(tick);
 </script>
 </body>

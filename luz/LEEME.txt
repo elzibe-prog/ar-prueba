@@ -16,6 +16,11 @@ PRUEBA RÁPIDA (con lo que tengas hoy)
 2. Si no detecta: subí la sensibilidad (mueve el umbral hacia abajo) o bajá la luz del ambiente.
 3. Activá "Ver detección": círculo verde = luz detectada.
 
+SOLO IR + FONDO (nuevo)
+- "Solo IR: sí": descarta las luces de color (rojo, verde, azul, amarillo) y deja pasar las violeta/blancas, que es como ven el IR las cámaras sin filtro. Una luz blanca de ambiente NO se puede distinguir por software.
+- "Aprender fondo": apagá tu luz, tocá el botón y durante 2,5 s la cámara memoriza las luces fijas del lugar (LED de equipos, carteles, reflejos) y las ignora. Tocá de nuevo para borrar. Si se mueve la cámara, repetilo.
+- La solución 100% confiable es de hardware: filtro IR pass 850 nm en la lente (ver abajo). Con el filtro, el software queda como respaldo.
+
 LED INFRARROJA (para instalaciones reales)
 - Prueba de 10 segundos: apuntá un control remoto de TV a la cámara del celular. Si ves una luz violeta/blanca al apretar, esa cámara ve IR.
 - Muchas webcams USB ven IR; la mayoría de los celulares la bloquean (sobre todo las cámaras traseras). Conviene una webcam USB.

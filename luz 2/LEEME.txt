@@ -1,0 +1,34 @@
+AEROSOL DE LUZ · prueba FATA (sin marcas ni QR)
+
+SUBIR: carpeta "luz" a tu repo -> https://elzibe-prog.github.io/ar-prueba/luz/
+(necesita HTTPS por la cámara; en GitHub Pages ya lo tiene)
+
+CÓMO SE USA
+- La cámara busca puntos MUY brillantes. Luz encendida = pinta. Apagada = corta.
+- LED de color (rojo, verde, azul...): la pintura toma ese color. LED infrarroja o blanca: usa una paleta por luz.
+- Más cerca de la cámara = trazo fino. Más lejos = nube ancha.
+- Hasta 4 luces a la vez.
+- Botones: Color (de la luz / fijo / arcoíris), Se acumula/desvanece, Borrar, Calibrar pared, Sensibilidad, Ver detección.
+- "Calibrar pared": tocás las 4 esquinas de la pared o proyección tal como las ve la cámara, y la luz pinta justo donde apunta. Se guarda en el equipo.
+
+PRUEBA RÁPIDA (con lo que tengas hoy)
+1. Linterna de celular o un LED de color en un cuarto con poca luz, cámara apuntando a donde vas a mover la luz.
+2. Si no detecta: subí la sensibilidad (mueve el umbral hacia abajo) o bajá la luz del ambiente.
+3. Activá "Ver detección": círculo verde = luz detectada.
+
+SOLO IR + FONDO (nuevo)
+- "Solo IR: sí": descarta las luces de color (rojo, verde, azul, amarillo) y deja pasar las violeta/blancas, que es como ven el IR las cámaras sin filtro. Una luz blanca de ambiente NO se puede distinguir por software.
+- "Aprender fondo": apagá tu luz, tocá el botón y durante 2,5 s la cámara memoriza las luces fijas del lugar (LED de equipos, carteles, reflejos) y las ignora. Tocá de nuevo para borrar. Si se mueve la cámara, repetilo.
+- La solución 100% confiable es de hardware: filtro IR pass 850 nm en la lente (ver abajo). Con el filtro, el software queda como respaldo.
+
+LED INFRARROJA (para instalaciones reales)
+- Prueba de 10 segundos: apuntá un control remoto de TV a la cámara del celular. Si ves una luz violeta/blanca al apretar, esa cámara ve IR.
+- Muchas webcams USB ven IR; la mayoría de los celulares la bloquean (sobre todo las cámaras traseras). Conviene una webcam USB.
+- Para que la cámara NO vea la imagen proyectada ni la luz del local: filtro "IR pass" (850 nm) delante de la lente. Con eso solo ve las luces IR y la detección queda muy limpia, de día y con proyección.
+- LED IR 850 nm de baja potencia (tipo control remoto/linterna IR), no iluminadores potentes apuntando a la cara.
+- La luz IR no se ve a simple vista: conviene una linterna/lata con un LED visible chiquito al lado para que quien juega sepa si está encendida.
+
+LÍMITES
+- Con LED visible, la cámara no debe ver la imagen proyectada (se confunde con una luz). Ubicala mirando la zona de juego o usá filtro IR.
+- Sol directo, reflejos y pantallas brillantes pueden dar falsos puntos: subí el umbral.
+- Es una prueba: sin sonido ni gatillo extra (luz encendida = pinta).

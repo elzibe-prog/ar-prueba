@@ -7,26 +7,28 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0a14;color:#fff;font-family:system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
   #app{position:fixed;inset:0;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;gap:8px}
-  #top{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700}
+  #top{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700}
   #dot{width:18px;height:18px;border-radius:50%;background:#555}
-  #info{margin-left:auto;font-size:12px;opacity:.7;font-weight:500}
-  #steps{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
-  #steps i{height:6px;border-radius:3px;background:#ffffff22}
-  #steps i.on{background:#fff}
-  #steps i.q{background:#ffffff55}
-  #bar{height:10px;border-radius:6px;background:#ffffff22;overflow:hidden}
-  #bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23f,#ff4d6d);transition:width .3s}
-  #pads{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:10px;min-height:0}
-  .pad{border-radius:18px;border:2px solid #ffffff44;background:#ffffff10;display:flex;align-items:flex-end;justify-content:flex-start;padding:10px;font-size:13px;opacity:.95;transition:background .08s}
-  .pad.hit{background:var(--c);border-color:#fff;transform:scale(.97)}
-  #msg{text-align:center;font-size:12px;opacity:.7;min-height:16px}
+  #info{margin-left:auto;font-size:11px;opacity:.6;font-weight:500}
+  #head{display:flex;gap:6px;align-items:center}
+  .tab{flex:1;height:34px;border-radius:10px;border:1px solid #ffffff55;background:transparent;color:#fff;font-size:13px}
+  .tab.on{background:var(--c);color:#111;border-color:var(--c);font-weight:700}
+  #grid{flex:1;display:grid;gap:5px;min-height:0}
+  .cell{border-radius:8px;background:#ffffff12;border:1px solid #ffffff18;position:relative}
+  .cell.on{background:var(--c);border-color:#fff}
+  .cell.ph{box-shadow:inset 0 0 0 2px #ffffffaa}
+  .cell.beat{background:#ffffff22}
+  .cell.on.ph{filter:brightness(1.4)}
+  .lab{position:absolute;left:4px;top:2px;font-size:9px;opacity:.5}
+  #ctl{display:flex;gap:8px;align-items:center;font-size:12px}
+  #ctl label{display:flex;align-items:center;gap:6px;flex:1}
+  #ctl input{flex:1;accent-color:var(--c)}
+  .sm{height:34px;padding:0 12px;border-radius:10px;border:1px solid #ffffff55;background:transparent;color:#fff;font-size:12px}
+  #msg{text-align:center;font-size:11px;opacity:.6;min-height:14px}
   #cover{position:fixed;inset:0;z-index:10;background:#0b0a14;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px}
   #cover h1{letter-spacing:.2em;font-size:16px;margin:0 0 10px}
   #cover p{opacity:.75;max-width:320px;line-height:1.5;font-size:14px;margin:0 0 20px}
-  #cover button,#cover a{font-size:15px;padding:14px 30px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;letter-spacing:.08em;text-decoration:none;margin-top:10px}
-  #drop{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;background:#ffd23fee;color:#111;text-align:center;padding:26px;font-weight:800}
-  #drop h1{font-size:44px;margin:0 0 10px}
-  #drop p{font-size:16px;font-weight:600;max-width:300px}
+  #cover button{font-size:15px;padding:14px 30px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;letter-spacing:.08em}
 </style>
 <script src="peerjs.min.js"></script>
 <script src="config.js"></script>
@@ -35,76 +37,88 @@
 <body>
 <div id="app" style="visibility:hidden">
   <div id="top"><span id="dot"></span><span id="inst">—</span><span id="info"></span></div>
-  <div id="steps"></div>
-  <div id="bar"><b id="eb"></b></div>
-  <div id="pads"></div>
+  <div id="head"><button class="tab on" id="t1">Compás 1-8</button><button class="tab" id="t2">Compás 9-16</button><button class="sm" id="octm">Grave</button><button class="sm" id="octp">Agudo</button></div>
+  <div id="grid"></div>
+  <div id="ctl"><label>Brillo <input id="br" type="range" min="0" max="100" value="100"></label><button class="sm" id="clr">Borrar</button></div>
   <div id="msg"></div>
 </div>
-<div id="cover"><h1>ORQUESTA</h1><p id="cp">Vas a ser un instrumento. Tocá los pads al ritmo de la pantalla: <b>nada suena mal</b>.<br><br>Subí el volumen del celu.</p><button id="go">ENTRAR</button></div>
-<div id="drop"><h1>¡DROP!</h1><p id="premio"></p><a id="wa" style="display:none;color:#111;border-color:#111" href="#">Hablar por WhatsApp</a><button id="okd" style="border:1.5px solid #111;background:transparent;color:#111;font-size:15px;padding:12px 26px;border-radius:999px;margin-top:14px">SEGUIR TOCANDO</button></div>
+<div id="cover"><h1>ORQUESTA</h1><p id="cp">Tenés una pista de la canción. Tocá los cuadrados para poner sonidos en el compás y mové el <b>brillo</b> y el registro. Todo suena al mismo tiempo que el resto.<br><br>Subí el volumen del celu.</p><button id="go">ENTRAR</button></div>
 <script>
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search), target = q.get('id');
-let ac = null, out = null, conn = null, me = null, offset = 0, epoch = 0, sd = .15, speaker = false, ready = false;
-const stepsEl = $('steps'); for (let i = 0; i < 16; i++) stepsEl.appendChild(document.createElement('i'));
-const padEls = [];
-function msg(t){ $('msg').textContent = t || ''; }
+let ac = null, out = null, strip = null, conn = null, me = null, offset = 0, epoch = 0, sd = .15, speaker = false, ready = false, nextStep = 0;
+let steps = new Array(16).fill(-1), page = 0, shift = 0, cells = [];
+const msg = t => { $('msg').textContent = t || ''; };
 
 $('go').addEventListener('click', async () => {
   if (!target){ $('cp').textContent = 'Escaneá el QR de la pantalla grande.'; return; }
-  $('go').disabled = true; msg('');
-  ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac);
+  $('go').disabled = true;
+  ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac); strip = Orq.strip(ac, out);
   try { navigator.wakeLock?.request('screen').catch(() => {}); } catch(e){}
   const peer = new Peer(undefined, Orq.peerOpts());
   peer.on('error', e => { $('cp').textContent = 'No pude conectar (' + e.type + ')'; $('go').disabled = false; });
-  peer.on('open', () => {
-    conn = peer.connect(target, {reliable: true});
-    conn.on('open', () => $('cp').textContent = 'Conectando…');
-    conn.on('data', onData);
-    conn.on('close', () => { msg('Desconectado. Recargá para volver a entrar.'); });
-  });
+  peer.on('open', () => { conn = peer.connect(target, {reliable: true}); conn.on('data', onData); conn.on('close', () => msg('Desconectado. Recargá para volver a entrar.')); });
 });
-function sync(){ let best = null, n = 0;
-  const one = () => { conn.send({t: 'ping', c: Date.now()}); };
-  window._pongs = []; one(); const iv = setInterval(() => { if (++n > 7){ clearInterval(iv); return; } one(); }, 150); }
+function sync(){ let n = 0; const one = () => conn.send({t: 'ping', c: Date.now()}); window._p = []; one(); const iv = setInterval(() => { if (++n > 8){ clearInterval(iv); return; } one(); }, 150); }
 function onData(d){
   if (!d) return;
+  if (d.t === 'full'){ $('cp').textContent = 'La sala está llena (' + d.max + ' celus). Probá en un rato.'; $('go').disabled = false; return; }
   if (d.t === 'hello'){
-    me = d; epoch = d.epoch; sd = 60 / d.bpm / 4; speaker = d.speaker; $('cover').style.display = 'none'; $('app').style.visibility = 'visible';
-    document.documentElement.style.setProperty('--c', d.color); $('dot').style.background = d.color; $('inst').textContent = Orq.INST[d.inst % 5].n;
-    $('premio').textContent = d.premio || '';
-    if (d.whatsapp){ $('wa').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola! Participé de la ' + (d.titulo || 'orquesta') + ' 🎶'); $('wa').style.display = 'inline-block'; }
-    build(); sync(); ready = true; tick(); showMode();
-  } else if (d.t === 'pong'){
-    const t1 = Date.now(), rtt = t1 - d.c, off = d.h - (d.c + rtt / 2);
-    (window._pongs = window._pongs || []).push({rtt, off}); const b = window._pongs.reduce((a, c) => c.rtt < a.rtt ? c : a); offset = b.off; $('info').textContent = 'sync ' + Math.round(b.rtt) + ' ms';
-  } else if (d.t === 'mode'){ speaker = d.speaker; showMode(); }
-  else if (d.t === 'st'){ $('eb').style.width = Math.min(100, d.e) + '%'; }
-  else if (d.t === 'drop'){ $('drop').style.display = 'flex'; setTimeout(() => { $('drop').style.display = 'none'; }, 6000); setTimeout(() => $('drop').style.display = 'none', 6000); try { navigator.vibrate?.([80, 40, 80, 40, 200]); } catch(e){} }
+    me = d; epoch = d.epoch; sd = 60 / d.bpm / 4; speaker = d.speaker; steps = d.steps.slice(); shift = d.shift || 0;
+    $('cover').style.display = 'none'; $('app').style.visibility = 'visible';
+    document.documentElement.style.setProperty('--c', d.color); $('dot').style.background = d.color; $('inst').textContent = Orq.TRACKS[d.track].n;
+    $('br').value = Math.round(d.bright * 100); Orq.setBright(strip, d.bright);
+    build(); sync(); ready = true; resetNext(); showMode(); tick();
+  } else if (d.t === 'pong'){ const rtt = Date.now() - d.c, off = d.h - (d.c + rtt / 2); window._p.push({rtt, off}); const b = window._p.reduce((a, c) => c.rtt < a.rtt ? c : a); offset = b.off; $('info').textContent = 'sync ' + Math.round(b.rtt) + ' ms'; }
+  else if (d.t === 'mode'){ speaker = d.speaker; resetNext(); showMode(); }
 }
-function showMode(){ msg(speaker ? 'Suena en el parlante del lugar' : 'Suena en tu celu'); }
-$('okd').addEventListener('click', () => { $('drop').style.display = 'none'; });
+const showMode = () => msg(speaker ? 'Suena en el parlante del lugar' : 'Suena en tu celu');
+const resetNext = () => { nextStep = Math.ceil((Date.now() + offset - epoch) / (sd * 1000)); };
 
+/* ===== audio local: mi pista ===== */
+function sched(){
+  if (!ready || speaker) return; const hostNow = Date.now() + offset;
+  for (;;){ const tH = epoch + nextStep * sd * 1000, at = ac.currentTime + (tH - hostNow) / 1000; if (at > ac.currentTime + .15) break;
+    const s16 = nextStep % 16, v = steps[s16]; if (v >= 0 && at > ac.currentTime - .02) Orq.trig(ac, strip, Math.max(at, ac.currentTime + .003), me.track, v, me.tonica, me.escala, shift); nextStep++; }
+}
+setInterval(sched, 25);
+
+/* ===== interfaz ===== */
+const kind = () => Orq.TRACKS[me.track].kind;
 function build(){
-  const P = $('pads'); P.innerHTML = ''; padEls.length = 0;
-  for (let i = 0; i < 6; i++){ const e = document.createElement('div'); e.className = 'pad'; e.textContent = i + 1; P.appendChild(e); padEls.push(e);
-    e.addEventListener('pointerdown', ev => { ev.preventDefault(); hit(i); }); }
+  const G = $('grid'); G.innerHTML = ''; cells = [];
+  if (kind() === 'v'){ G.style.gridTemplateColumns = 'repeat(8,1fr)'; G.style.gridTemplateRows = 'repeat(8,1fr)';
+    for (let r = 7; r >= 0; r--) for (let c = 0; c < 8; c++) mk(G, c, r);
+    $('head').style.display = 'flex'; }
+  else { G.style.gridTemplateColumns = 'repeat(4,1fr)'; G.style.gridTemplateRows = 'repeat(4,1fr)';
+    for (let i = 0; i < 16; i++) mk(G, i, 0, true);
+    $('t1').style.display = $('t2').style.display = $('octm').style.display = $('octp').style.display = 'none'; }
+  render();
 }
-function hit(i){
-  if (!ready || !conn || !conn.open) return;
-  const lead = speaker ? 260 : 45, hostNow = Date.now() + offset, sf = (hostNow + lead - epoch) / (sd * 1000), s = Math.ceil(sf);
-  const delay = Math.max(.005, (epoch + s * sd * 1000 - offset - Date.now()) / 1000);
-  if (!speaker) Orq.voice(ac, out, ac.currentTime + delay, me.inst, Orq.noteFor(me.inst, i, me.tonica, me.escala));
-  conn.send({t: 'n', p: i, s});
-  const e = padEls[i]; e.classList.add('hit'); setTimeout(() => e.classList.remove('hit'), 90);
-  try { navigator.vibrate?.(12); } catch(err){}
+function mk(G, c, r, drum){ const e = document.createElement('div'); e.className = 'cell'; e.dataset.c = c; e.dataset.r = r; if (drum) e.dataset.d = 1; G.appendChild(e); cells.push(e);
+  e.addEventListener('pointerdown', ev => { ev.preventDefault(); press(e); }); }
+function stepOf(e){ return e.dataset.d ? +e.dataset.c : page * 8 + +e.dataset.c; }
+function press(e){
+  if (!ready) return; const s = stepOf(e), row = +e.dataset.r; let v;
+  if (e.dataset.d) v = steps[s] >= 0 ? -1 : 0; else v = steps[s] === row ? -1 : row;
+  steps[s] = v; conn.send({t: 'set', s, v}); render();
+  if (v >= 0 && !speaker) Orq.trig(ac, strip, ac.currentTime + .003, me.track, v, me.tonica, me.escala, shift);   // escucho lo que pongo
+  try { navigator.vibrate?.(10); } catch(err){}
 }
-function tick(){
-  requestAnimationFrame(tick);
-  const cur = (Math.floor((Date.now() + offset - epoch) / (sd * 1000)) % 16 + 16) % 16, els = stepsEl.children;
-  for (let i = 0; i < 16; i++){ els[i].className = i === cur ? 'on' : (i % 4 === 0 ? 'q' : ''); }
+function render(){
+  const cur = curStep();
+  for (const e of cells){ const s = stepOf(e), row = +e.dataset.r, on = e.dataset.d ? steps[s] >= 0 : steps[s] === row;
+    e.className = 'cell' + (on ? ' on' : '') + ((e.dataset.d ? s : s) === cur ? ' ph' : '') + (!on && s % 4 === 0 ? ' beat' : ''); }
 }
-window.__celu = {hit, get offset(){ return offset; }, get ready(){ return ready; }};
+const curStep = () => ready ? ((Math.floor((Date.now() + offset - epoch) / (sd * 1000)) % 16) + 16) % 16 : -1;
+function tick(){ requestAnimationFrame(tick); render(); }
+$('t1').addEventListener('click', () => { page = 0; $('t1').classList.add('on'); $('t2').classList.remove('on'); render(); });
+$('t2').addEventListener('click', () => { page = 1; $('t2').classList.add('on'); $('t1').classList.remove('on'); render(); });
+$('octm').addEventListener('click', () => { shift = Math.max(-1, shift - 1); conn.send({t: 'oct', v: shift}); msg('Registro: ' + (shift < 0 ? 'grave' : shift > 0 ? 'agudo' : 'normal')); });
+$('octp').addEventListener('click', () => { shift = Math.min(1, shift + 1); conn.send({t: 'oct', v: shift}); msg('Registro: ' + (shift < 0 ? 'grave' : shift > 0 ? 'agudo' : 'normal')); });
+$('br').addEventListener('input', e => { const v = e.target.value / 100; Orq.setBright(strip, v); if (conn && conn.open) conn.send({t: 'br', v}); });
+$('clr').addEventListener('click', () => { steps.fill(-1); conn.send({t: 'clr'}); render(); });
+window.__celu = {press: (s, r) => { const e = cells.find(c => (c.dataset.d ? +c.dataset.c === s : (page * 8 + +c.dataset.c === s && +c.dataset.r === r))); if (e) press(e); }, get ready(){ return ready; }, get steps(){ return steps; }, get track(){ return me && me.track; }};
 </script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+ORQUESTA DE CELULARES · secuenciador colaborativo (tipo FL Studio) · FATA
+
+SUBIR: carpeta "orquesta" a tu repo -> https://elzibe-prog.github.io/ar-prueba/orquesta/
+(pantalla grande). El QR que aparece lleva a celu.html automáticamente.
+
+CÓMO SE USA
+1. Pantalla grande: abrí /orquesta/ y tocá EMPEZAR. Suena una base mínima (pulso suave) para marcar el tiempo. Aparece el QR.
+2. Cada persona escanea el QR y toma una pista (máximo 8 celus, configurable en config.js):
+   Bombo, Hi-hat, Bajo, Sinte, Caja, Campana, Pluck, Arpa. Cada pista arranca con un patrón de ejemplo.
+3. Las pistas de percusión (Bombo, Hi-hat, Caja): 16 cuadrados = los 16 tiempos del compás. Tocás para prender/apagar golpes.
+4. Las pistas melódicas: grilla de 8 notas x 8 tiempos (con pestañas Compás 1-8 / 9-16). Tocás una celda para poner una nota en ese tiempo y alturas. Botones Grave/Agudo cambian el registro; el deslizador "Brillo" abre o cierra el sonido; Borrar limpia la pista.
+5. Todo suena en el mismo compás (el reloj lo marca la pantalla), así que aunque se pisen, respeta el ritmo. Notas dentro de una escala pentatónica: no desafina.
+6. La pantalla muestra las 8 pistas juntas, con una línea que recorre el compás.
+7. Si entra un 9no celu: "La sala está llena".
+
+BOTONES DE LA PANTALLA
+- Suena: en los celus / en el parlante. "En los celus": cada celu toca su pista (orquesta real). "En el parlante": la pantalla reproduce todo (mejor para lugares ruidosos); los celus solo editan.
+- + Celu de prueba: suma una pista simulada que cambia sola, para ver la pantalla sin celulares.
+
+PERSONALIZAR (config.js): titulo, subtitulo, marca, bpm, tonica/escala, maxCelus, colores.
+Instrumentos/pistas y patrones de ejemplo: orq.js (TRACKS).
+
+LÍMITES
+- Necesita internet en todos (PeerJS, como la garra).
+- Probado con pantalla + 4 celus simulados en la compu y la sala llena; no con celulares reales ni con mucha gente.
+- En modo "celus", cada celu suena con su propio retraso de audio: entre celus parecidos es poca diferencia, pero conviene probar con gente real.

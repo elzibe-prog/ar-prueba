@@ -22,6 +22,26 @@ const Orq = (() => {
     else { const os = ac.createOscillator(), fl = ac.createBiquadFilter(), lf = ac.createOscillator(), lg = ac.createGain(); os.type = 'square'; os.frequency.value = f; lf.frequency.value = 6; lg.gain.value = 6; lf.connect(lg).connect(os.detune); fl.type = 'lowpass'; fl.frequency.value = 1700; env(ac, g, t, .02, .25 * v, .3); os.connect(fl).connect(g).connect(o); os.start(t); lf.start(t); os.stop(t + .45); lf.stop(t + .45); }
   }
   const noteFor = (inst, pad, tonica, escala) => tonica + 12 * INST[inst % INST.length].oct + escala[pad % escala.length] + 12 * Math.floor(pad / escala.length);
+
+  /* ===== pistas del secuenciador ===== */
+  const TRACKS = [
+    {n:'Bombo', kind:'kick', def:[0,4,8,12]},
+    {n:'Hi-hat', kind:'hat', def:[2,6,10,14]},
+    {n:'Bajo', kind:'v', inst:0, def:{0:0,3:0,6:2,8:0,11:0,14:3}},
+    {n:'Sinte', kind:'v', inst:4, def:{}},
+    {n:'Caja', kind:'clap', def:[4,12]},
+    {n:'Campana', kind:'v', inst:1, def:{}},
+    {n:'Pluck', kind:'v', inst:2, def:{}},
+    {n:'Arpa', kind:'v', inst:3, def:{}}
+  ];
+  function defSteps(i){ const d = TRACKS[i].def, a = new Array(16).fill(-1); if (Array.isArray(d)) d.forEach(x => a[x] = 0); else for (const k in d) a[+k] = d[k]; return a; }
+  function strip(ac, o){ const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.frequency.value = 12000; g.gain.value = .9; f.connect(g).connect(o); return f; }
+  const setBright = (f, v) => { f.frequency.value = 250 * Math.pow(2, v * 5.6); };
+  function trig(ac, node, t, ti, v, tonica, escala, shift){
+    const T = TRACKS[ti];
+    if (T.kind === 'kick') kick(ac, node, t); else if (T.kind === 'hat') hat(ac, node, t, .3); else if (T.kind === 'clap') clap(ac, node, t);
+    else voice(ac, node, t, T.inst, noteFor(T.inst, v, tonica, escala) + 12 * (shift || 0), 1);
+  }
   const peerOpts = () => { const s = new URLSearchParams(location.search).get('srv'); return s ? {host: s.split(':')[0], port: +s.split(':')[1], path: '/', secure: false} : undefined; };
-  return {INST, mtof, makeOut, kick, hat, clap, bass, pad, voice, noteFor, peerOpts};
+  return {TRACKS, defSteps, strip, setBright, trig, INST, mtof, makeOut, kick, hat, clap, bass, pad, voice, noteFor, peerOpts};
 })();

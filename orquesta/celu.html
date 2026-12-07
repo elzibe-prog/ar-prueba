@@ -36,50 +36,67 @@
 </head>
 <body>
 <div id="app" style="visibility:hidden">
-  <div id="top"><span id="dot"></span><span id="inst">—</span><span id="info"></span></div>
+  <div id="top"><span id="dot"></span><span id="inst">—</span><span id="info"></span><button class="sm" id="bye" style="height:28px;padding:0 10px">Salir</button></div>
   <div id="head"><button class="tab on" id="t1">Compás 1-8</button><button class="tab" id="t2">Compás 9-16</button><button class="sm" id="octm">Grave</button><button class="sm" id="octp">Agudo</button></div>
   <div id="grid"></div>
   <div id="ctl"><label>Brillo <input id="br" type="range" min="0" max="100" value="100"></label><button class="sm" id="clr">Borrar</button></div>
   <div id="msg"></div>
 </div>
+<div id="idle" style="display:none;position:fixed;inset:0;z-index:12;background:#000d;align-items:center;justify-content:center;text-align:center;padding:26px;flex-direction:column"><h2 style="margin:0 0 8px">¿Seguís ahí?</h2><p id="idlep" style="opacity:.8;max-width:300px"></p><button class="sm" id="keep" style="height:46px;padding:0 26px;font-size:15px">SEGUIR</button></div>
 <div id="cover"><h1>ORQUESTA</h1><p id="cp">Tenés una pista de la canción. Tocá los cuadrados para poner sonidos en el compás y mové el <b>brillo</b> y el registro. Todo suena al mismo tiempo que el resto.<br><br>Subí el volumen del celu.</p><button id="go">ENTRAR</button></div>
 <script>
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search), target = q.get('id');
 let ac = null, out = null, strip = null, conn = null, me = null, offset = 0, epoch = 0, sd = .15, speaker = false, ready = false, nextStep = 0;
-let steps = new Array(16).fill(-1), page = 0, shift = 0, cells = [];
+let steps = new Array(16).fill(-1), page = 0, shift = 0, cells = [], playing = true, pausedF = 0, V = {mute: 'all', trans: 0, brkFrom: 0, brkUntil: 0}, peer = null, waitTimer = null;
 const msg = t => { $('msg').textContent = t || ''; };
 
+async function ensureAudio(){ if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac); strip = Orq.strip(ac, out); try { navigator.wakeLock?.request('screen').catch(() => {}); } catch(e){} }
+function join(){
+  conn = peer.connect(target, {reliable: true});
+  conn.on('data', onData);
+  conn.on('close', () => { if (ready){ ready = false; cover('Se cortó la conexión.', true); } });
+}
+function cover(txt, again){ $('app').style.visibility = 'hidden'; $('idle').style.display = 'none'; $('cover').style.display = 'flex'; $('cp').textContent = txt; const b = $('go'); b.disabled = false; b.textContent = again ? 'VOLVER A ENTRAR' : 'ENTRAR'; b.style.display = 'inline-block'; }
 $('go').addEventListener('click', async () => {
   if (!target){ $('cp').textContent = 'Escaneá el QR de la pantalla grande.'; return; }
-  $('go').disabled = true;
-  ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac); strip = Orq.strip(ac, out);
-  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch(e){}
-  const peer = new Peer(undefined, Orq.peerOpts());
+  $('go').disabled = true; $('cp').textContent = 'Conectando…';
+  await ensureAudio(); clearTimeout(waitTimer);
+  if (peer && !peer.destroyed && peer.open){ join(); return; }
+  peer = new Peer(undefined, Orq.peerOpts());
   peer.on('error', e => { $('cp').textContent = 'No pude conectar (' + e.type + ')'; $('go').disabled = false; });
-  peer.on('open', () => { conn = peer.connect(target, {reliable: true}); conn.on('data', onData); conn.on('close', () => msg('Desconectado. Recargá para volver a entrar.')); });
+  peer.on('open', join);
 });
+$('bye').addEventListener('click', () => { if (!confirm('¿Dejar tu lugar para que entre otra persona?')) return; try { conn.send({t: 'bye'}); conn.close(); } catch(e){} ready = false; cover('Dejaste tu lugar. Gracias por tocar 🎶', true); });
+$('keep').addEventListener('click', () => { $('idle').style.display = 'none'; if (conn && conn.open) conn.send({t: 'keep'}); });
 function sync(){ let n = 0; const one = () => conn.send({t: 'ping', c: Date.now()}); window._p = []; one(); const iv = setInterval(() => { if (++n > 8){ clearInterval(iv); return; } one(); }, 150); }
 function onData(d){
   if (!d) return;
-  if (d.t === 'full'){ $('cp').textContent = 'La sala está llena (' + d.max + ' celus). Probá en un rato.'; $('go').disabled = false; return; }
+  if (d.t === 'full'){ $('go').style.display = 'none'; $('cp').textContent = 'La sala está llena (' + d.max + ' celus). Te sumamos solo apenas se libere un lugar…'; try { conn.close(); } catch(e){} waitTimer = setTimeout(() => { if (!ready && peer && peer.open) join(); }, 4000); return; }
   if (d.t === 'hello'){
-    me = d; epoch = d.epoch; sd = 60 / d.bpm / 4; speaker = d.speaker; steps = d.steps.slice(); shift = d.shift || 0;
+    me = d; epoch = d.epoch; sd = 60 / d.bpm / 4; speaker = d.speaker; steps = d.steps.slice(); shift = d.shift || 0; playing = d.playing; pausedF = d.pausedF || 0; V = d.V || V; fxA(d.FX); out.fx.tempo(sd); $('go').style.display = 'inline-block';
     $('cover').style.display = 'none'; $('app').style.visibility = 'visible';
     document.documentElement.style.setProperty('--c', d.color); $('dot').style.background = d.color; $('inst').textContent = Orq.TRACKS[d.track].n;
     $('br').value = Math.round(d.bright * 100); Orq.setBright(strip, d.bright);
     build(); sync(); ready = true; resetNext(); showMode(); tick();
   } else if (d.t === 'pong'){ const rtt = Date.now() - d.c, off = d.h - (d.c + rtt / 2); window._p.push({rtt, off}); const b = window._p.reduce((a, c) => c.rtt < a.rtt ? c : a); offset = b.off; $('info').textContent = 'sync ' + Math.round(b.rtt) + ' ms'; }
   else if (d.t === 'mode'){ speaker = d.speaker; resetNext(); showMode(); }
+  else if (d.t === 'play'){ if (d.on){ epoch = d.epoch; playing = true; resetNext(); } else { playing = false; pausedF = d.f; } showMode(); }
+  else if (d.t === 'tempo'){ sd = 60 / d.bpm / 4; epoch = playing ? d.epoch : epoch; if (!playing) pausedF = d.f; out.fx.tempo(sd); resetNext(); }
+  else if (d.t === 'var'){ V = d.V; }
+  else if (d.t === 'fx'){ fxA(d.FX); }
+  else if (d.t === 'idle'){ $('idlep').textContent = 'Si no tocás nada, tu lugar se libera en ' + d.left + ' segundos para que entre otra persona.'; $('idle').style.display = 'flex'; }
+  else if (d.t === 'kick'){ ready = false; cover(d.why === 'idle' ? 'Tu lugar se liberó por inactividad para que toque otra persona. ¡Podés volver a entrar!' : 'Liberaron tu lugar para que entre otra persona. ¡Podés volver a entrar!', true); }
 }
-const showMode = () => msg(speaker ? 'Suena en el parlante del lugar' : 'Suena en tu celu');
+const fxA = f => { if (!f) return; out.fx.delay(f.d); out.fx.rev(f.r); out.fx.filter(f.f); };
+const showMode = () => msg((playing ? '' : 'EN PAUSA · ') + (speaker ? 'Suena en el parlante del lugar' : 'Suena en tu celu'));
 const resetNext = () => { nextStep = Math.ceil((Date.now() + offset - epoch) / (sd * 1000)); };
 
 /* ===== audio local: mi pista ===== */
 function sched(){
-  if (!ready || speaker) return; const hostNow = Date.now() + offset;
+  if (!ready || speaker || !playing) return; const hostNow = Date.now() + offset;
   for (;;){ const tH = epoch + nextStep * sd * 1000, at = ac.currentTime + (tH - hostNow) / 1000; if (at > ac.currentTime + .15) break;
-    const s16 = nextStep % 16, v = steps[s16]; if (v >= 0 && at > ac.currentTime - .02) Orq.trig(ac, strip, Math.max(at, ac.currentTime + .003), me.track, v, me.tonica, me.escala, shift); nextStep++; }
+    const s16 = nextStep % 16, v = steps[s16]; if (v >= 0 && at > ac.currentTime - .02 && !Orq.isMuted(V, me.track, nextStep)) Orq.trig(ac, strip, Math.max(at, ac.currentTime + .003), me.track, v, me.tonica, me.escala, shift, V.trans); nextStep++; }
 }
 setInterval(sched, 25);
 
@@ -102,7 +119,7 @@ function press(e){
   if (!ready) return; const s = stepOf(e), row = +e.dataset.r; let v;
   if (e.dataset.d) v = steps[s] >= 0 ? -1 : 0; else v = steps[s] === row ? -1 : row;
   steps[s] = v; conn.send({t: 'set', s, v}); render();
-  if (v >= 0 && !speaker) Orq.trig(ac, strip, ac.currentTime + .003, me.track, v, me.tonica, me.escala, shift);   // escucho lo que pongo
+  if (v >= 0 && !speaker) Orq.trig(ac, strip, ac.currentTime + .003, me.track, v, me.tonica, me.escala, shift, V.trans);   // escucho lo que pongo
   try { navigator.vibrate?.(10); } catch(err){}
 }
 function render(){
@@ -110,7 +127,7 @@ function render(){
   for (const e of cells){ const s = stepOf(e), row = +e.dataset.r, on = e.dataset.d ? steps[s] >= 0 : steps[s] === row;
     e.className = 'cell' + (on ? ' on' : '') + ((e.dataset.d ? s : s) === cur ? ' ph' : '') + (!on && s % 4 === 0 ? ' beat' : ''); }
 }
-const curStep = () => ready ? ((Math.floor((Date.now() + offset - epoch) / (sd * 1000)) % 16) + 16) % 16 : -1;
+const curStep = () => ready ? ((Math.floor(playing ? (Date.now() + offset - epoch) / (sd * 1000) : pausedF) % 16) + 16) % 16 : -1;
 function tick(){ requestAnimationFrame(tick); render(); }
 $('t1').addEventListener('click', () => { page = 0; $('t1').classList.add('on'); $('t2').classList.remove('on'); render(); });
 $('t2').addEventListener('click', () => { page = 1; $('t2').classList.add('on'); $('t1').classList.remove('on'); render(); });

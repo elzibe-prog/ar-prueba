@@ -13,6 +13,20 @@ CÓMO SE USA
 6. La pantalla muestra las 8 pistas juntas, con una línea que recorre el compás.
 7. Si entra un 9no celu: "La sala está llena".
 
+PANEL DE CONTROL DE LA PANTALLA (abajo; tecla H lo oculta; barra espaciadora = play/pausa)
+- Pausa / Seguir: frena y retoma la música en la pantalla y en todos los celus (se puede seguir editando en pausa).
+- BREAK: silencia todo un compás (arranca en el próximo compás) para volver con más fuerza.
+- Variación: Todo / Solo ritmo / Solo melodía / Sin bajo. No borra nada: solo cambia qué suena.
+- Tonalidad: sube o baja todas las melodías (-5 a +7 semitonos).
+- Tempo: - / + de a 5 bpm (70 a 140) con todos los celus acompañando.
+- Efectos para todos: Eco, Reverb, Filtro y botón Barrido (cierra y abre el filtro en 2 compases).
+
+LUGARES Y SESIONES
+- Un celu puede dejar su lugar con el botón "Salir" (arriba a la derecha): queda libre al instante.
+- Si la sala está llena, el celu que llega queda en espera y entra solo cuando se libera un lugar.
+- Desde la pantalla, tocá el nombre de una pista (Bombo, Bajo...) para liberar ese lugar.
+- Inactividad: si un celu no toca nada durante inactivoSeg (config.js, 120 s), avisa 20 s antes ("¿Seguís ahí?") y si no responde libera el lugar.
+
 BOTONES DE LA PANTALLA
 - Suena: en los celus / en el parlante. "En los celus": cada celu toca su pista (orquesta real). "En el parlante": la pantalla reproduce todo (mejor para lugares ruidosos); los celus solo editan.
 - + Celu de prueba: suma una pista simulada que cambia sola, para ver la pantalla sin celulares.

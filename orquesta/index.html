@@ -19,10 +19,10 @@
   #estado{position:fixed;left:16px;bottom:2px;z-index:5;font-size:10px;opacity:.5}
   #marca{position:fixed;right:16px;top:12px;z-index:5;font-weight:900;letter-spacing:.3em;font-size:11px;opacity:.7;border:1px solid #fff9;padding:4px 8px 4px 11px;border-radius:4px}
 </style>
-<script src="peerjs.min.js"></script>
-<script src="qrcode.js"></script>
-<script src="config.js"></script>
-<script src="orq.js"></script>
+<script src="peerjs.min.js?v=3"></script>
+<script src="qrcode.js?v=3"></script>
+<script src="config.js?v=3"></script>
+<script src="orq.js?v=3"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -32,6 +32,7 @@
 <div id="estado"></div>
 <div id="inicio"><h1 id="tt"></h1><p id="st"></p><button class="b" id="btn">EMPEZAR</button></div>
 <script>
+if (typeof ORQ === 'undefined' || typeof Orq === 'undefined' || typeof Peer === 'undefined' || typeof qrcode === 'undefined') document.addEventListener('DOMContentLoaded', () => { const p = document.getElementById('st'); if (p) p.textContent = 'Faltan archivos: ' + [typeof ORQ === 'undefined' && 'config.js', typeof Orq === 'undefined' && 'orq.js', typeof Peer === 'undefined' && 'peerjs.min.js', typeof qrcode === 'undefined' && 'qrcode.js'].filter(Boolean).join(', ') + '. Subí la carpeta completa.'; });
 const $ = id => document.getElementById(id);
 $('tt').textContent = ORQ.titulo; $('st').textContent = ORQ.subtitulo + '. Tocá EMPEZAR para que suene la base y aparezca el QR.';
 if (ORQ.marca) $('marca').textContent = ORQ.marca; else $('marca').remove();
@@ -93,10 +94,12 @@ function iniciarPeer(){
 }
 
 $('btn').addEventListener('click', async () => {
+  try {
   ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); out = Orq.makeOut(ac); base = Orq.strip(ac, out);
   epoch = Date.now() + 500; nextStep = 0; running = true; setInterval(sched, 25);
   $('inicio').remove(); $('tools').style.display = 'flex'; iniciarPeer();
   try { document.documentElement.requestFullscreen?.(); } catch(e){}
+  } catch(err){ $('st').textContent = 'Error: ' + (err && err.message ? err.message : err) + ' — probá recargar con Ctrl+Shift+R y revisá que estén todos los archivos (config.js, orq.js, peerjs.min.js, qrcode.js).'; }
 });
 $('bSpk').addEventListener('click', () => { speaker = !speaker; $('bSpk').textContent = speaker ? 'Suena: en el parlante' : 'Suena: en los celus'; broadcast({t: 'mode', speaker}); });
 $('bFs').addEventListener('click', () => { try { document.documentElement.requestFullscreen?.(); } catch(e){} });

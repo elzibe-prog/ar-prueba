@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>SOUEAST · Visor VR · Prototipo FATA STUDIO</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#04121f;color:#d8f3ff;font-family:system-ui,-apple-system,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #ui{position:fixed;inset:0;pointer-events:none}
+  #brand{position:absolute;left:12px;top:10px;font-weight:800;letter-spacing:.14em;font-size:12px;color:#6ee7ff;text-shadow:0 0 12px #6ee7ff88}
+  #brand small{display:block;font-weight:500;letter-spacing:.08em;color:#7fa6b8;font-size:10px}
+  #wmb{position:absolute;right:10px;top:10px;font-weight:900;letter-spacing:.3em;font-size:11px;color:#fff;opacity:.7;border:1px solid #fff9;padding:4px 8px 4px 11px;border-radius:4px;background:#0003}
+  #bar{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 8px}
+  #bar button{pointer-events:auto;height:40px;padding:0 14px;border-radius:999px;border:1px solid #2a6a8a;background:#082034d9;color:#d8f3ff;font-size:13px}
+  #bar button.on{background:#6ee7ff;color:#04121f;font-weight:700}
+  #hint{position:absolute;left:0;right:0;bottom:64px;text-align:center;font-size:12px;opacity:.75;text-shadow:0 1px 4px #000}
+  #start{position:fixed;inset:0;z-index:10;background:#04121f;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  #start h1{letter-spacing:.25em;font-size:15px;margin:0 0 6px;color:#6ee7ff}
+  #start .s{font-size:11px;letter-spacing:.1em;color:#ffd23f;border:1px solid #ffd23f;padding:3px 9px;border-radius:99px;margin-bottom:14px}
+  #start p{font-size:14px;line-height:1.5;opacity:.8;max-width:360px;margin:0 0 18px}
+  #start button{font-size:15px;padding:14px 26px;border-radius:999px;border:1.5px solid #6ee7ff;background:transparent;color:#d8f3ff;letter-spacing:.06em;margin:5px;min-width:250px}
+  #start button.p{background:#6ee7ff;color:#04121f;font-weight:700}
+  #start small{opacity:.55;font-size:11px;max-width:340px;margin-top:10px;line-height:1.4}
+  #rot{position:fixed;inset:0;z-index:9;background:#04121f;display:none;align-items:center;justify-content:center;text-align:center;font-size:16px;padding:30px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui" style="display:none">
+  <div id="brand">SOUEAST · SUV HÍBRIDO<small>VISOR VR · PROTOTIPO</small></div>
+  <div id="wmb">FATA STUDIO</div>
+  <div id="hint"></div>
+  <div id="bar"><button id="bGyro">📱 Girar con el celu</button><button id="bStereo">👓 Visor de cartón</button><button id="bHome">⟲ Inicio</button></div>
+</div>
+<div id="start">
+  <h1>SOUEAST · VISOR VR</h1>
+  <div class="s">PROTOTIPO · datos de ejemplo</div>
+  <p>Caminá alrededor de un SUV híbrido a tamaño real, mirá por dentro y conocé su tecnología. <b>Mirá un círculo amarillo 1,5 segundos</b> y viajás hasta ahí.</p>
+  <button class="p" id="goVR">👓 ENTRAR CON VISOR DE CARTÓN</button>
+  <button id="goMono">📱 VER EN PANTALLA</button>
+  <small>Con visor: poné el celu en horizontal dentro del visor. Sin visor: arrastrá con el dedo para mirar y tocá un círculo para ir. Modelo genérico y datos de ejemplo.</small>
+</div>
+<div id="rot">Girá el celu a horizontal<br>y colocalo en el visor</div>
+
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+
+const L = 4.616, H = 1.690, WB = 2.720, R = 0.36, AX = WB / 2, TZ = 0.78;
+const COL = {carroceria: '#6ee7ff', interior: '#b4a8ff', mecanica: '#ffd23f', hibrido: '#46ffa8', tecnologia: '#ff7ad9'};
+const LNAME = {carroceria: 'Carrocería', interior: 'Interior', mecanica: 'Mecánica', hibrido: 'Híbrido', tecnologia: 'Tecnología'};
+const BASEOP = {carroceria: .85, interior: .6, mecanica: .85, hibrido: .95, tecnologia: .95};
+const TOP = [[-2.308,.98],[-2.28,1.12],[-2.0,1.36],[-1.6,1.60],[-1.2,1.68],[.1,1.69],[.4,1.64],[1.1,1.04],[1.5,.97],[2.1,.86],[2.3,.70],[2.308,.55]];
+const BOT = [[-2.308,.52],[-2.1,.34],[-1.9,.24],[1.9,.24],[2.15,.30],[2.308,.42]];
+const WID = [[-2.308,1.50],[-2.0,1.78],[-1.6,1.86],[1.6,1.86],[2.0,1.82],[2.308,1.60]];
+const BELT = 0.98;
+
+/* ---------- renderer / escena ---------- */
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+renderer.localClippingEnabled = true; renderer.autoClear = false;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#04121f'); scene.fog = new THREE.Fog('#04121f', 14, 40);
+const camera = new THREE.PerspectiveCamera(70, 1, .05, 80);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+
+const clip = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 50);
+const reg = [];                 // {m, base, layer}
+const layers = {}, parts = {};
+for (const k in COL) { const g = new THREE.Group(); scene.add(g); layers[k] = {g, cur: 0, tgt: 0, on: false}; }
+const always = new THREE.Group(); scene.add(always);
+
+function lineMat(layer, color, op, part) {
+  const m = new THREE.LineBasicMaterial({color, transparent: true, opacity: op, clippingPlanes: [clip]});
+  m.userData.col = new THREE.Color(color);
+  reg.push({m, base: op, layer});
+  if (part) (parts[part] = parts[part] || []).push(m);
+  return m;
+}
+function fillMat(layer, color, op) {
+  const m = new THREE.MeshBasicMaterial({color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [clip]});
+  reg.push({m, base: op, layer});
+  return m;
+}
+const add = (layer, o) => (layer === 'always' ? always : layers[layer].g).add(o);
+
+function lerpP(p, x) {
+  if (x <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (x <= p[i][0]) {
+    const a = p[i-1], b = p[i], t = (x - a[0]) / (b[0] - a[0]), s = t * t * (3 - 2 * t);
+    return a[1] + (b[1] - a[1]) * s;
+  }
+  return p[p.length-1][1];
+}
+const NE = 2 / 2.6;
+function narrow(y, top) { return y > BELT ? 1 - .3 * Math.pow(Math.min(1, (y - BELT) / Math.max(.05, top - BELT)), 1.1) : 1; }
+function ringPt(x, a) {
+  const top = lerpP(TOP, x), bot = lerpP(BOT, x), w = lerpP(WID, x);
+  const s = Math.sin(a), c = Math.cos(a);
+  const y = (top + bot) / 2 + (top - bot) / 2 * Math.sign(s) * Math.pow(Math.abs(s), NE);
+  const z = w / 2 * Math.sign(c) * Math.pow(Math.abs(c), NE) * narrow(y, top);
+  return new THREE.Vector3(x, y, z);
+}
+function surfZ(x, y) {
+  const top = lerpP(TOP, x), bot = lerpP(BOT, x), w = lerpP(WID, x);
+  const ys = Math.max(-1, Math.min(1, (y - (top + bot) / 2) / ((top - bot) / 2)));
+  const sv = Math.pow(Math.abs(ys), 1 / NE), cv2 = Math.sqrt(Math.max(0, 1 - sv * sv));
+  return w / 2 * Math.pow(cv2, NE) * narrow(y, top);
+}
+function addLine(layer, pts, mat, loop) {
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  add(layer, loop ? new THREE.LineLoop(g, mat) : new THREE.Line(g, mat));
+}
+function addSeg(layer, pts, mat) {
+  add(layer, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat));
+}
+
+/* carrocería loft */
+(function body() {
+  const N = 52, M = 36, rings = [];
+  const xs = [];
+  for (let i = 0; i < N; i++) xs.push(-L/2 + L * (i / (N - 1)));
+  for (const x of xs) { const r = []; for (let j = 0; j < M; j++) r.push(ringPt(x, j / M * Math.PI * 2)); rings.push(r); }
+  const mL = lineMat('carroceria', COL.carroceria, BASEOP.carroceria);
+  const mR = lineMat('carroceria', COL.carroceria, .45);
+  const segs = [];
+  for (let j = 0; j < M; j += 3) { const pts = rings.map(r => r[j]); addLine('carroceria', pts, mL); }
+  for (let i = 0; i < N; i += 5) addLine('carroceria', rings[i], mR, true);
+  addLine('carroceria', rings[N-1], mR, true);
+  // relleno
+  const pos = [], idx = [];
+  rings.forEach(r => r.forEach(p => pos.push(p.x, p.y, p.z)));
+  for (let i = 0; i < N - 1; i++) for (let j = 0; j < M; j++) {
+    const a = i * M + j, b = i * M + (j + 1) % M, c = (i + 1) * M + j, d = (i + 1) * M + (j + 1) % M;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  add('carroceria', new THREE.Mesh(g, fillMat('carroceria', 0x1a8cff, .07)));
+  // detalles: cintura, puertas, ventanas, arcos de rueda, luces
+  const mD = lineMat('carroceria', '#bff6ff', .9);
+  for (const sg of [1, -1]) {
+    const belt = []; for (let x = -1.95; x <= 1.1; x += .05) belt.push(new THREE.Vector3(x, BELT, sg * surfZ(x, BELT)));
+    addLine('carroceria', belt, mD);
+    for (const dx of [1.0, -.05, -1.1]) {
+      const d = []; const top = Math.min(lerpP(TOP, dx) - .03, 1.5);
+      for (let y = .34; y <= top; y += .05) d.push(new THREE.Vector3(dx, y, sg * surfZ(dx, y)));
+      addLine('carroceria', d, mD);
+    }
+    for (const ax of [AX, -AX]) {
+      const arc = []; for (let k = 0; k <= 24; k++) { const a = Math.PI * k / 24; const x = ax + Math.cos(a) * (R + .07), y = .36 + Math.sin(a) * (R + .07); arc.push(new THREE.Vector3(x, y, sg * surfZ(x, y))); }
+      addLine('carroceria', arc, mD);
+    }
+    const lamp = [[2.25,.74,.52],[2.27,.78,.72],[2.2,.76,.82]].map(p => new THREE.Vector3(p[0], p[1], sg * p[2]));
+    addLine('carroceria', lamp, mD);
+    const tl = [[-2.29,1.0,.55],[-2.29,.95,.78],[-2.2,.9,.84]].map(p => new THREE.Vector3(p[0], p[1], sg * p[2]));
+    addLine('carroceria', tl, mD);
+  }
+  // parabrisas / luneta
+  const wsp = []; for (let a = -1; a <= 1; a += .1) wsp.push(new THREE.Vector3(.45 + (1 - Math.abs(a)) * .05, 1.6 - .01 * 0, a * .56));
+  addLine('carroceria', [new THREE.Vector3(.42, 1.63, -.55), new THREE.Vector3(.42, 1.63, .55)], mD);
+  addLine('carroceria', [new THREE.Vector3(1.08, 1.04, -.7), new THREE.Vector3(1.08, 1.04, .7)], mD);
+})();
+
+/* ruedas */
+function circle(cx, cy, cz, r, axis, n = 40) {
+  const p = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r;
+    p.push(axis === 'z' ? new THREE.Vector3(cx + c, cy + s, cz) : axis === 'x' ? new THREE.Vector3(cx, cy + c, cz + s) : new THREE.Vector3(cx + c, cy, cz + s)); }
+  return p;
+}
+(function wheels() {
+  const m = lineMat('carroceria', '#e6fbff', .95, 'ruedas');
+  const m2 = lineMat('carroceria', COL.carroceria, .6, 'ruedas');
+  for (const ax of [AX, -AX]) for (const z of [TZ, -TZ]) {
+    const s = Math.sign(z);
+    for (const dz of [-.11, .11]) { addLine('carroceria', circle(ax, R, z + dz, R, 'z'), m, true); }
+    addLine('carroceria', circle(ax, R, z + s * .11, R * .62, 'z'), m2, true);
+    const sp = []; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; sp.push(new THREE.Vector3(ax, R, z + s * .11), new THREE.Vector3(ax + Math.cos(a) * R * .62, R + Math.sin(a) * R * .62, z + s * .11)); }
+    addSeg('carroceria', sp, m2);
+    const th = []; for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; th.push(new THREE.Vector3(ax + Math.cos(a) * R, R + Math.sin(a) * R, z - .11), new THREE.Vector3(ax + Math.cos(a) * R, R + Math.sin(a) * R, z + .11)); }
+    addSeg('carroceria', th, m2);
+  }
+})();
+
+/* helpers de cajas */
+function box(layer, w, h, d, x, y, z, mat, rot) {
+  const o = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), mat);
+  o.position.set(x, y, z); if (rot) o.rotation.set(rot[0], rot[1], rot[2]); add(layer, o); return o;
+}
+function cyl(layer, r, len, x, y, z, mat, axis) {
+  const o = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(r, r, len, 16), 20), mat);
+  o.position.set(x, y, z); if (axis === 'z') o.rotation.x = Math.PI / 2; if (axis === 'x') o.rotation.z = Math.PI / 2; add(layer, o); return o;
+}
+
+/* interior */
+(function interior() {
+  const mS = lineMat('interior', COL.interior, .8, 'asientos');
+  const mI = lineMat('interior', COL.interior, .5);
+  const mP = lineMat('interior', '#d9d2ff', .8, 'pantalla');
+  for (const z of [-.42, .42]) {
+    box('interior', .55, .16, .5, -.1, .52, z, mS);
+    box('interior', .12, .6, .5, -.4, .86, z, mS, [0, 0, -.2]);
+    box('interior', .1, .2, .3, -.5, 1.22, z, mS);
+  }
+  box('interior', .5, .16, 1.3, -1.0, .54, 0, mS);
+  box('interior', .12, .55, 1.3, -1.28, .86, 0, mS, [0, 0, -.18]);
+  box('interior', .3, .26, .3, .3, .42, 0, mI); // consola
+  box('interior', .35, .24, 1.55, .85, .93, 0, mI);
+  box('interior', .06, .26, .5, .72, 1.18, 0, mP, [0, 0, -.25]);
+  addLine('interior', circle(.55, 1.07, .42, .17, 'x'), mI, true);
+  addLine('interior', [new THREE.Vector3(.55, .5, .42), new THREE.Vector3(.58, 1.0, .42)], mI);
+  box('interior', 2.6, .04, 1.5, -.3, .3, 0, mI);
+  const roof = []; roof.push(new THREE.Vector3(-1.7, 1.5, -.55), new THREE.Vector3(.4, 1.6, -.55), new THREE.Vector3(.4, 1.6, .55), new THREE.Vector3(-1.7, 1.5, .55));
+  addLine('interior', roof, mI, true);
+})();
+
+/* mecánica */
+(function mech() {
+  const mE = lineMat('mecanica', COL.mecanica, .9, 'motor');
+  const mB = lineMat('mecanica', COL.mecanica, .7, 'frenos');
+  const mS = lineMat('mecanica', '#ffe58a', .7, 'suspension');
+  const mT = lineMat('mecanica', COL.mecanica, .9, 'tanque');
+  box('mecanica', .6, .45, .62, 1.5, .68, .1, mE);
+  for (let i = 0; i < 4; i++) cyl('mecanica', .07, .3, 1.35 + i * .1, .98, .1, mE);
+  box('mecanica', .5, .3, .5, 1.5, .62, -.4, mE);
+  addLine('mecanica', [[1.2,.55,.3],[.6,.35,.3],[-.8,.28,.3],[-1.6,.34,.3],[-2.2,.4,.3]].map(p => new THREE.Vector3(...p)), mE);
+  box('mecanica', .7, .25, .85, -1.55, .4, 0, mT);
+  for (const ax of [AX, -AX]) {
+    addLine('mecanica', [new THREE.Vector3(ax, R, -TZ), new THREE.Vector3(ax, R, TZ)], mS);
+    for (const z of [TZ - .08, -TZ + .08]) {
+      const sp = []; for (let k = 0; k <= 30; k++) sp.push(new THREE.Vector3(ax + Math.cos(k * .9) * .05, .55 + k * .018, Math.sign(z) * (Math.abs(z) - .08) + Math.sin(k * .9) * .05));
+      addLine('mecanica', sp, mS);
+    }
+  }
+  for (const z of [TZ - .14, -TZ + .14]) addLine('mecanica', circle(AX, R, z, .2, 'z', 28), mB, true);
+  for (const z of [TZ - .14, -TZ + .14]) addLine('mecanica', circle(-AX, R, z, .19, 'z', 28), mB, true);
+  addLine('mecanica', [[1.5,.5,.1],[0,.3,.1],[-AX,.36,.1]].map(p => new THREE.Vector3(...p)), mS);
+})();
+
+/* híbrido */
+const PATH = {};
+(function hybrid() {
+  const mB = lineMat('hibrido', COL.hibrido, .95, 'baterias');
+  const mE = lineMat('hibrido', '#9bffd0', .95, 'emotor');
+  const mC = lineMat('hibrido', '#2bd488', .6);
+  box('hibrido', 1.2, .17, 1.05, .15, .37, 0, mB);
+  for (let i = -2; i <= 2; i++) addSeg('hibrido', [new THREE.Vector3(.15 + i * .24, .29, -.52), new THREE.Vector3(.15 + i * .24, .29, .52), new THREE.Vector3(.15 + i * .24, .45, -.52), new THREE.Vector3(.15 + i * .24, .45, .52)], mC);
+  cyl('hibrido', .17, .36, 1.4, .56, -.28, mE, 'z');
+  box('hibrido', .28, .2, .3, .95, .5, .05, mE);
+  const V = (...a) => new THREE.Vector3(...a);
+  PATH.batMot = [V(.5,.4,0), V(.95,.5,.05), V(1.4,.56,-.28)];
+  PATH.motWL = [V(1.4,.56,-.28), V(1.36,.5,-.6), V(1.36,.4,-TZ)];
+  PATH.motWR = [V(1.4,.56,-.28), V(1.36,.45,.1), V(1.36,.4,TZ)];
+  PATH.engW = [V(1.5,.68,.2), V(1.4,.55,.55), V(1.36,.4,TZ)];
+  PATH.engBat = [V(1.3,.62,.2), V(.9,.42,.25), V(.5,.4,.1)];
+  for (const k in PATH) addLine('hibrido', new THREE.CatmullRomCurve3(PATH[k]).getPoints(30), mC);
+})();
+
+/* tecnología */
+(function tech() {
+  const m = lineMat('tecnologia', COL.tecnologia, .95, 'seguridad');
+  const m2 = lineMat('tecnologia', '#ffb3ec', .9, 'seguridad');
+  for (const z of [-.7, 0, .7]) {
+    const c = []; for (let k = 0; k <= 12; k++) { const a = -.5 + k / 12; c.push(new THREE.Vector3(2.3 + Math.cos(a) * .5 - .5, .78 + Math.sin(a) * .0, z + Math.sin(a) * 1.0)); }
+  }
+  for (const z of [-.6, 0, .6]) {
+    const a = [], b = [];
+    for (let k = 0; k <= 16; k++) { const t = -.35 + k / 16 * .7; a.push(new THREE.Vector3(2.3 + Math.cos(t * 2) * 1.1 - 1.1, .78, z * .5 + Math.sin(t * 2 + z) * 1.1 * .5)); }
+    addLine('tecnologia', [new THREE.Vector3(2.3, .78, z * .5), new THREE.Vector3(3.5, .78, z * 1.1 + z * .6), new THREE.Vector3(3.5, .78, z * 1.1 - z * .6)], m2, true);
+  }
+  for (const s of [1, -1]) {
+    addLine('tecnologia', [new THREE.Vector3(-2.3, .85, s * .6), new THREE.Vector3(-3.3, .85, s * 1.3), new THREE.Vector3(-3.3, .85, s * .1)], m2, true);
+    addLine('tecnologia', [new THREE.Vector3(.5, 1.0, s * .9), new THREE.Vector3(.5, 1.0, s * 1.8), new THREE.Vector3(-.5, 1.0, s * 1.8)], m2, true);
+  }
+  addLine('tecnologia', circle(.5, 1.62, 0, .09, 'x'), m, true);
+  addLine('tecnologia', [new THREE.Vector3(.5, 1.62, 0), new THREE.Vector3(1.8, 1.0, .0), new THREE.Vector3(1.8, 1.0, .5), new THREE.Vector3(.5, 1.62, 0)], m);
+})();
+
+/* suelo y cotas */
+(function ground() {
+  const m = lineMat('always', '#2a8fb5', .22);
+  const p = []; for (let i = -10; i <= 10; i++) { p.push(new THREE.Vector3(i * .5, 0, -5), new THREE.Vector3(i * .5, 0, 5), new THREE.Vector3(-5, 0, i * .5), new THREE.Vector3(5, 0, i * .5)); }
+  addSeg('always', p, m);
+  const mc = lineMat('always', '#ffffff', .8);
+  const V = (...a) => new THREE.Vector3(...a);
+  addSeg('always', [V(-L/2,.01,1.3), V(L/2,.01,1.3), V(-L/2,.01,1.2), V(-L/2,.01,1.4), V(L/2,.01,1.2), V(L/2,.01,1.4),
+    V(-2.6,0,0), V(-2.6,H,0), V(-2.5,H,0), V(-2.7,H,0), V(-2.5,0,0), V(-2.7,0,0),
+    V(-AX,.01,-1.3), V(AX,.01,-1.3), V(-AX,.01,-1.2), V(-AX,.01,-1.4), V(AX,.01,-1.2), V(AX,.01,-1.4)], mc);
+})();
+
+
+
+/* ---------- luz de la escena: logo en el piso ---------- */
+function texCanvas(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+(function floorLogo(){
+  const t = texCanvas(1024, 256, (g, w, h) => { g.fillStyle = '#fff'; g.font = '900 120px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('F A T A   S T U D I O', w / 2, h / 2); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshBasicMaterial({map: t, transparent: true, opacity: .45, depthWrite: false}));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, .01, 3.6); scene.add(m);
+  const m2 = m.clone(); m2.rotation.z = Math.PI; m2.position.set(0, .01, -3.6); scene.add(m2);
+})();
+
+/* ---------- puntos de la visita ---------- */
+const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+const HOME = {pos: [5.4, 1.6, 4.4], look: [0, .9, 0], layers: ['carroceria', 'interior'], part: null};
+const HS = [
+  {n: 1, mk: [1.5, .9, 0], pos: [3.7, 1.6, 2.2], look: [1.5, .8, 0], layers: ['carroceria', 'mecanica', 'hibrido'], part: 'motor', title: 'Motor híbrido',
+   txt: 'Un motor de nafta y uno eléctrico trabajan juntos. El auto elige en cada momento cuál conviene usar.', st: [['Potencia combinada', 'XX kW'], ['Torque', 'XX Nm'], ['Consumo mixto', 'X,X l/100 km']]},
+  {n: 2, mk: [AX, .45, .85], pos: [3.2, 1.2, 2.6], look: [AX, .36, .8], layers: ['carroceria', 'mecanica'], part: 'frenos', title: 'Frenado regenerativo',
+   txt: 'Cada vez que frenás, el motor eléctrico recupera energía y la manda a la batería. Menos nafta y menos desgaste de frenos.', st: [['Energía recuperada', 'dato a confirmar'], ['Ahorro estimado', 'XX %']]},
+  {n: 3, mk: [.15, .5, 0], pos: [1.2, 1.7, 2.8], look: [.15, .37, 0], layers: ['carroceria', 'mecanica', 'hibrido'], part: 'baterias', title: 'Batería de alto voltaje',
+   txt: 'Guarda la energía que se recupera al frenar y permite moverse en ciudad en modo eléctrico.', st: [['Capacidad', 'XX kWh'], ['Autonomía eléctrica', 'XX km'], ['Garantía de batería', 'XX años']]},
+  {n: 4, mk: [.72, 1.25, 0], pos: [-.1, 1.22, .42], look: [.72, 1.15, 0], layers: ['interior', 'carroceria'], part: 'pantalla', title: 'Pantalla y conectividad', inside: true,
+   txt: 'Navegación, comandos del auto y estado del sistema híbrido, todo en una sola pantalla.', st: [['Tamaño de pantalla', 'XX pulgadas'], ['Conectividad', 'dato a confirmar']]},
+  {n: 5, mk: [2.3, .9, .3], pos: [4.6, 1.5, 1.4], look: [2.3, .78, .3], layers: ['carroceria', 'tecnologia'], part: 'seguridad', title: 'Seguridad y asistencias',
+   txt: 'Cámaras y sensores que ayudan a estacionar, mantenerse en el carril y frenar a tiempo.', st: [['Asistencias', 'lista a confirmar'], ['Airbags', 'X'], ['Calificación', 'dato a confirmar']]},
+  {n: 6, mk: [-.4, 1.0, .42], pos: [-1.0, 1.35, -.45], look: [-.4, .85, .42], layers: ['interior', 'carroceria'], part: 'asientos', title: 'Espacio y confort', inside: true,
+   txt: 'Un habitáculo pensado para viajar en familia, con espacio atrás y asientos cómodos para la ruta.', st: [['Plazas', 'X'], ['Distancia entre ejes', '2720 mm'], ['Largo total', '4616 mm']]},
+  {n: 7, mk: [-1.55, .55, 0], pos: [-4.0, 1.6, 2.4], look: [-1.55, .4, 0], layers: ['carroceria', 'mecanica'], part: 'tanque', title: 'Autonomía', special: 'tanque',
+   txt: 'Ejemplo de mensaje para la activación:', st: [['Capacidad del tanque', 'XX litros'], ['Autonomía combinada', 'XXX km']]},
+  {n: 8, mk: [-2.0, 1.1, 0], pos: [-4.6, 1.7, -1.6], look: [-2.0, 1.0, 0], layers: ['carroceria', 'interior'], part: null, title: 'Baúl',
+   txt: 'Lugar para valijas, bolsos y todo lo del finde. Se ve el espacio disponible detrás de la segunda fila.', st: [['Capacidad', 'XXX litros'], ['Apertura', 'dato a confirmar']]}
+];
+const INICIO = {n: '↺', mk: [0, 2.4, 0], title: 'Inicio', home: true};
+const MARKS = [...HS, INICIO];
+
+/* ---------- sprites de marcas ---------- */
+function markTex(label, col){ return texCanvas(128, 128, (g) => { g.fillStyle = col + '33'; g.beginPath(); g.arc(64, 64, 52, 0, 6.2832); g.fill(); g.lineWidth = 7; g.strokeStyle = col; g.stroke(); g.fillStyle = col; g.font = '700 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 64, 68); }); }
+function labelTex(txt){ return texCanvas(512, 96, (g, w, h) => { g.fillStyle = '#04121fdd'; g.strokeStyle = '#2a6a8a'; g.lineWidth = 4; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 18); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '700 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 2); }); }
+for (const m of MARKS){
+  m.v = V3(m.mk);
+  m.sp = new THREE.Sprite(new THREE.SpriteMaterial({map: markTex(m.n, m.home ? '#46ffa8' : '#ffd23f'), transparent: true, depthTest: false, depthWrite: false}));
+  m.sp.position.copy(m.v); m.sp.scale.setScalar(.42); m.sp.renderOrder = 50; scene.add(m.sp);
+  m.lb = new THREE.Sprite(new THREE.SpriteMaterial({map: labelTex(m.title), transparent: true, depthTest: false, depthWrite: false}));
+  m.lb.position.copy(m.v).add(new THREE.Vector3(0, .4, 0)); m.lb.scale.set(1.2, .225, 1); m.lb.renderOrder = 51; m.lb.visible = false; scene.add(m.lb);
+}
+
+/* ---------- panel de información ---------- */
+function wrap(g, text, x, y, mw, lh){ const words = text.split(' '); let line = ''; for (const w of words){ const t = line + w + ' '; if (g.measureText(t).width > mw && line){ g.fillText(line, x, y); line = w + ' '; y += lh; } else line = t; } g.fillText(line, x, y); return y + lh; }
+function panelTex(h){
+  return texCanvas(1024, 600, (g, w, hh) => {
+    g.fillStyle = '#061828ee'; g.strokeStyle = '#2a6a8a'; g.lineWidth = 6; g.beginPath(); g.roundRect(6, 6, w - 12, hh - 12, 28); g.fill(); g.stroke();
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#7fa6b8'; g.font = '600 26px Arial'; g.fillText(h.n === undefined || h.intro ? 'PROTOTIPO · FATA STUDIO' : 'ZONA ' + h.n + ' / ' + HS.length, 44, 60);
+    g.fillStyle = '#ffd23f'; g.font = '800 54px Arial'; g.fillText(h.title, 44, 128);
+    g.fillStyle = '#d8f3ff'; g.font = '500 33px Arial'; let y = wrap(g, h.txt, 44, 182, w - 88, 44);
+    if (h.special === 'tanque'){
+      g.strokeStyle = '#0b3047'; g.lineWidth = 22; g.lineCap = 'round'; g.beginPath(); g.arc(150, y + 70, 70, Math.PI, 0); g.stroke();
+      g.strokeStyle = '#46ffa8'; g.beginPath(); g.arc(150, y + 70, 70, Math.PI, Math.PI * 1.25); g.stroke();
+      g.fillStyle = '#d8f3ff'; g.font = '700 34px Arial'; g.textAlign = 'center'; g.fillText('1/4', 150, y + 66); g.textAlign = 'left';
+      g.fillStyle = '#46ffa8'; g.font = '800 38px Arial'; wrap(g, '“Viajás a Buenos Aires con 1/4 de tanque”', 270, y + 30, w - 310, 46); y += 120;
+      g.fillStyle = '#7fa6b8'; g.font = '500 22px Arial'; g.fillText('Mensaje de ejemplo: validar con datos oficiales.', 44, y + 4); y += 34;
+    }
+    if (h.st){ g.strokeStyle = '#1d4a63'; g.lineWidth = 2; g.beginPath(); g.moveTo(44, y + 6); g.lineTo(w - 44, y + 6); g.stroke(); y += 46;
+      for (const r of h.st){ g.fillStyle = '#7fa6b8'; g.font = '500 32px Arial'; g.textAlign = 'left'; g.fillText(r[0], 44, y); g.fillStyle = '#46ffa8'; g.font = '700 32px Arial'; g.textAlign = 'right'; g.fillText(r[1], w - 44, y); y += 46; }
+      g.textAlign = 'left'; g.fillStyle = '#7fa6b8'; g.font = '500 22px Arial'; g.fillText('Datos de ejemplo · a confirmar con ficha oficial.', 44, hh - 24); }
+  });
+}
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.0), new THREE.MeshBasicMaterial({transparent: true, depthTest: false, depthWrite: false, fog: false}));
+panel.renderOrder = 60; panel.visible = false; scene.add(panel);
+const INTRO = {title: 'SUV híbrido a escala real', intro: true, txt: 'Mirá un círculo amarillo durante 1,5 segundos para ir hasta esa zona. Podés recorrer el exterior, el interior y la mecánica.', st: [['Largo', '4616 mm'], ['Alto', '1690 mm'], ['Distancia entre ejes', '2720 mm']]};
+function showPanel(h, from, to, dist){
+  panel.material.map = panelTex(h); panel.material.needsUpdate = true;
+  const d = to.clone().sub(from); d.y = 0; d.normalize();
+  const sc = dist < 2 ? .8 : 1; panel.scale.setScalar(sc);
+  panel.position.copy(from).addScaledVector(d, dist).add(new THREE.Vector3(0, -.15, 0));
+  panel.lookAt(from.x, panel.position.y, from.z); panel.visible = true;
+}
+
+/* ---------- reticula y fundido (pegados a la cámara) ---------- */
+const retCv = document.createElement('canvas'); retCv.width = retCv.height = 128; const retT = new THREE.CanvasTexture(retCv);
+function drawRet(p){ const g = retCv.getContext('2d'); g.clearRect(0, 0, 128, 128); g.lineWidth = 8; g.strokeStyle = '#ffffff55'; g.beginPath(); g.arc(64, 64, 44, 0, 6.2832); g.stroke();
+  if (p > 0){ g.strokeStyle = '#46ffa8'; g.beginPath(); g.arc(64, 64, 44, -1.5708, -1.5708 + 6.2832 * p); g.stroke(); } else { g.fillStyle = '#ffffffcc'; g.beginPath(); g.arc(64, 64, 6, 0, 6.2832); g.fill(); } retT.needsUpdate = true; }
+drawRet(0);
+const ret = new THREE.Sprite(new THREE.SpriteMaterial({map: retT, transparent: true, depthTest: false, depthWrite: false, fog: false})); ret.position.set(0, 0, -2); ret.scale.setScalar(.14); ret.renderOrder = 100; camera.add(ret);
+const fade = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false})); fade.position.z = -.35; fade.renderOrder = 200; camera.add(fade);
+const wmT = texCanvas(512, 64, (g, w, h) => { g.fillStyle = '#fff'; g.font = '800 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('F A T A   S T U D I O', w / 2, h / 2); });
+const wm = new THREE.Sprite(new THREE.SpriteMaterial({map: wmT, transparent: true, opacity: .55, depthTest: false, depthWrite: false, fog: false})); wm.position.set(0, -.62, -2); wm.scale.set(.5, .0625, 1); wm.renderOrder = 100; camera.add(wm);
+
+/* ---------- orientación del celu / arrastre ---------- */
+const zee = new THREE.Vector3(0, 0, 1), eul = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5));
+let gyroOn = false, gyroGot = false, drag = {yaw: 0, pitch: 0}, stereoOn = false, started = false;
+const scrAngle = () => (screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (window.orientation || 0)) * Math.PI / 180;
+function onOrient(e){ if (e.alpha === null || e.alpha === undefined) return; const r = Math.PI / 180; eul.set(e.beta * r, e.alpha * r, -e.gamma * r, 'YXZ'); camera.quaternion.setFromEuler(eul); camera.quaternion.multiply(q1); camera.quaternion.multiply(q0.setFromAxisAngle(zee, -scrAngle())); if (!gyroGot){ gyroGot = true; faceTo(cur.look ? V3(cur.look) : V3(HOME.look)); } }
+async function startGyro(){
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission){ const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; } } catch(e){ return false; }
+  addEventListener('deviceorientation', onOrient, true); gyroOn = true; $('bGyro').classList.add('on'); return true;
+}
+function stopGyro(){ removeEventListener('deviceorientation', onOrient, true); gyroOn = false; gyroGot = false; $('bGyro').classList.remove('on'); drag.yaw = 0; drag.pitch = 0; }
+let pdown = null;
+cv.addEventListener('pointerdown', e => { pdown = {x: e.clientX, y: e.clientY, t: performance.now(), moved: 0}; });
+addEventListener('pointermove', e => { if (!pdown) return; const dx = e.clientX - pdown.x, dy = e.clientY - pdown.y; pdown.moved += Math.abs(dx) + Math.abs(dy); pdown.x = e.clientX; pdown.y = e.clientY;
+  if (!gyroOn && !stereoOn){ drag.yaw += dx * .005; drag.pitch = Math.max(-1.3, Math.min(1.3, drag.pitch + dy * .005)); } });
+addEventListener('pointerup', e => { if (pdown && pdown.moved < 10 && performance.now() - pdown.t < 400 && !stereoOn) tapPick(e.clientX, e.clientY); pdown = null; });
+function applyDrag(){ if (gyroOn || stereoOn) return; camera.rotation.set(drag.pitch, drag.yaw, 0, 'YXZ'); }
+function localYaw(){ const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return Math.atan2(d.x, d.z); }
+function faceTo(target){ if (!gyroOn && !stereoOn){ drag.yaw = 0; applyDrag(); } const d = target.clone().sub(rig.position); rig.rotation.y = Math.atan2(d.x, d.z) - localYaw(); }
+
+/* ---------- navegación ---------- */
+const cur = {pos: HOME.pos, look: HOME.look, hs: null};
+rig.position.copy(V3(HOME.pos));
+let trans = null;
+const hint = $('hint');
+function setStopLayers(ls){ for (const k in layers) setLayer(k, ls.includes(k)); }
+function setLayer(k, on){ layers[k].on = on; layers[k].tgt = on ? 1 : 0; }
+function setHL(part){ for (const k in parts) parts[k].forEach(m => m.color.copy(k === part ? new THREE.Color('#ffffff') : m.userData.col)); }
+function goTo(h){
+  if (trans || (h.hs !== undefined && false)) return;
+  const home = h.home, stop = home ? HOME : h; if (!home && cur.hs === h) return;
+  trans = {t: 0, to: V3(stop.pos), look: V3(stop.look), h: home ? null : h, home, done: false};
+}
+function arrive(){
+  const T = trans; rig.position.copy(T.to); faceTo(T.look);
+  cur.pos = T.to.toArray(); cur.look = T.look.toArray(); cur.hs = T.h; const st = T.h || HOME; setStopLayers(st.layers); setHL(st.part);
+  if (T.h) showPanel(T.h, T.to, T.look, T.h.inside ? 1.5 : 2.4); else showPanel(INTRO, T.to, T.look, 3);
+  T.done = true;
+}
+$('bHome').addEventListener('click', () => goTo(INICIO));
+function tapPick(x, y){
+  let best = null, bd = 60; const w = innerWidth, h = innerHeight, v = new THREE.Vector3();
+  camera.updateMatrixWorld(); for (const m of MARKS){ if (m === cur.hs) continue; v.copy(m.v).project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x * .5 + .5) * w - x, (-v.y * .5 + .5) * h - y); if (d < bd){ bd = d; best = m; } }
+  if (best) goTo(best);
+}
+
+/* ---------- modo visor (2 ojos) ---------- */
+const stereo = new THREE.StereoCamera(); stereo.aspect = .5; stereo.eyeSep = .064;
+async function enterStereo(){
+  if (!gyroOn) await startGyro();
+  stereoOn = true; $('ui').style.display = 'none'; $('bStereo').classList.add('on');
+  try { await document.documentElement.requestFullscreen?.(); } catch(e){}
+  try { await screen.orientation?.lock?.('landscape'); } catch(e){}
+  camera.fov = 85; camera.updateProjectionMatrix(); resize();
+}
+function exitStereo(){ stereoOn = false; $('ui').style.display = 'block'; $('bStereo').classList.remove('on'); camera.fov = 70; camera.updateProjectionMatrix(); try { document.exitFullscreen?.(); } catch(e){} resize(); }
+$('bStereo').addEventListener('click', () => stereoOn ? exitStereo() : enterStereo());
+$('bGyro').addEventListener('click', async () => { if (gyroOn) stopGyro(); else await startGyro(); });
+$('goVR').addEventListener('click', async () => { $('start').style.display = 'none'; $('ui').style.display = 'block'; begin(); await enterStereo(); checkRot(); });
+$('goMono').addEventListener('click', async () => { $('start').style.display = 'none'; $('ui').style.display = 'block'; begin(); if ('ontouchstart' in window) await startGyro(); });
+function checkRot(){ $('rot').style.display = stereoOn && innerHeight > innerWidth ? 'flex' : 'none'; }
+function begin(){ if (started) return; started = true; setStopLayers(HOME.layers); showPanel(INTRO, V3(HOME.pos), V3(HOME.look), 3); faceTo(V3(HOME.look)); hint.textContent = 'Arrastrá para mirar · tocá un círculo amarillo para ir'; }
+
+/* ---------- loop ---------- */
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); checkRot(); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock(); let dwell = null, dwellT = 0, downT = 0, lastP = -1;
+const fwd = new THREE.Vector3(), cp = new THREE.Vector3();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), .05);
+  applyDrag();
+  for (const k in layers){ const l = layers[k]; l.cur += (l.tgt - l.cur) * Math.min(1, dt * 6); l.g.visible = l.cur > .02; }
+  for (const r of reg){ const c = r.layer === 'always' ? 1 : layers[r.layer].cur; r.m.opacity = r.base * c; }
+  if (trans){ trans.t += dt / .9; const k = Math.min(1, trans.t); fade.material.opacity = k < .5 ? k * 2 : (1 - k) * 2;
+    if (k >= .5 && !trans.done){ arrive(); }
+    if (k >= 1){ trans = null; fade.material.opacity = 0; dwell = null; } }
+  // mirada fija
+  scene.updateMatrixWorld(true); camera.getWorldPosition(cp); camera.getWorldDirection(fwd);
+  let best = null, ba = 5.5 * Math.PI / 180;
+  for (const m of MARKS){ const dv = m.v.clone().sub(cp), dist = dv.length(); dv.normalize(); const a = Math.acos(Math.max(-1, Math.min(1, fwd.dot(dv)))); m.sp.scale.setScalar(Math.max(.3, dist * .09) * (m === cur.hs ? .7 : 1)); m.sp.material.opacity = m === cur.hs ? .35 : 1;
+    m.lb.visible = a < 11 * Math.PI / 180 && m !== cur.hs; m.lb.scale.set(Math.max(1, dist * .26), Math.max(1, dist * .26) * .1875, 1); m.lb.position.copy(m.v).add(new THREE.Vector3(0, Math.max(.4, dist * .1), 0));
+    if (a < ba && m !== cur.hs && !trans){ best = m; ba = a; } }
+  if (best){ if (dwell !== best){ dwell = best; dwellT = 0; } dwellT += dt; if (dwellT >= 1.5){ goTo(best); dwell = null; dwellT = 0; } } else { dwell = null; dwellT = 0; }
+  // mirar al piso para salir del visor
+  if (stereoOn && fwd.y < -.88 && !trans){ downT += dt; if (downT > 2){ downT = 0; exitStereo(); } } else downT = 0;
+  const p = dwell ? Math.min(1, dwellT / 1.5) : (stereoOn && downT > 0 ? Math.min(1, downT / 2) : 0); if (Math.abs(p - lastP) > .01){ drawRet(p); lastP = p; }
+  // render
+  const w = innerWidth, h = innerHeight; renderer.clear();
+  if (stereoOn){ camera.updateMatrixWorld(); stereo.update(camera); renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, w / 2, h); renderer.setViewport(0, 0, w / 2, h); renderer.render(scene, stereo.cameraL);
+    renderer.setScissor(w / 2, 0, w / 2, h); renderer.setViewport(w / 2, 0, w / 2, h); renderer.render(scene, stereo.cameraR); renderer.setScissorTest(false); }
+  else { renderer.setViewport(0, 0, w, h); renderer.render(scene, camera); }
+}
+tick();
+window.__vr = {goTo, HS, enterStereo, exitStereo, get stereo(){ return stereoOn; }, get cur(){ return cur; }, begin, drag};
+</script>
+</body>
+</html>

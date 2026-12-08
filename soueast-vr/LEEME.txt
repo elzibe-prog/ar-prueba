@@ -1,0 +1,17 @@
+SOUEAST VR - prueba para celular (FATA STUDIO)
+
+SUBIR A GITHUB
+Subí la carpeta "soueast-vr" entera (index.html, three.module.min.js, addons/, LEEME.txt)
+al repo ar-prueba. Link: https://elzibe-prog.github.io/ar-prueba/soueast-vr/
+
+USO
+1) Abrí el link en el celu (Chrome o Safari) y tocá "ENTRAR CON VISOR DE CARTON" (o "VER EN PANTALLA").
+2) iPhone: aceptá el permiso de movimiento cuando lo pida.
+3) Celu en horizontal, dentro del visor. Mirá un circulo amarillo ~1,5 s: te lleva ahi.
+4) Para salir del modo visor: mirá hacia abajo ~2 s, o tocá el boton.
+Sin visor: arrastrá para mirar, tocá los circulos, o "Girar con el celu".
+
+LIMITES
+- Sin correccion de distorsion de lentes (se ve algo plano en los bordes).
+- Modelo generico; datos "XX" y el mensaje "1/4 de tanque a Buenos Aires" son ejemplo.
+- Probado solo en navegador de escritorio simulando celular, no en un celu real.

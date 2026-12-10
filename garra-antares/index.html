@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANTARES · GARRA · PANTALLA</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#06182b;font-family:system-ui,sans-serif;color:#fff}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hud{position:fixed;z-index:5;text-shadow:0 2px 6px #000a;pointer-events:none}
+  /* escarcha en los bordes del vidrio */
+  #frost{position:fixed;inset:0;z-index:4;pointer-events:none;
+    box-shadow:inset 0 0 90px 24px rgba(200,236,255,.34), inset 0 0 220px 40px rgba(120,200,255,.18);
+    background:radial-gradient(ellipse at 50% 55%,rgba(255,255,255,0) 58%,rgba(210,240,255,.16) 100%)}
+  .logo{position:fixed;z-index:6;pointer-events:none;height:clamp(46px,7.2vw,100px);top:14px;filter:drop-shadow(0 3px 8px #000b)}
+  #logoA{left:18px}
+  #logoF{right:18px;border-radius:14px}
+  #turno{top:15vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#06223aaa;border:1px solid #9fdcff55;padding:6px 18px;border-radius:999px;font-size:clamp(16px,2.4vw,30px);font-weight:700;letter-spacing:.04em}
+  #sub{top:calc(15vh + clamp(16px,2.4vw,30px) + 30px);left:0;right:0;text-align:center;font-size:clamp(12px,1.4vw,18px);opacity:.8}
+  #cola{top:calc(clamp(46px,7.2vw,100px) + 26px);right:20px;text-align:right;font-size:clamp(13px,1.6vw,20px)}
+  #premios{top:calc(clamp(46px,7.2vw,100px) + 26px);left:20px;font-size:clamp(13px,1.6vw,20px)}
+  #qrbox{bottom:18px;left:18px;display:flex;gap:12px;align-items:center;background:#06223acc;border:1px solid #9fdcff66;padding:10px 14px;border-radius:14px;pointer-events:auto}
+  #qr{width:clamp(90px,12vw,170px);height:clamp(90px,12vw,170px);background:#fff;padding:6px;border-radius:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+  #qr svg{width:100%;height:100%}
+  #qrtxt{font-size:clamp(12px,1.4vw,18px);line-height:1.35;max-width:220px}
+  #qrtxt b{font-size:clamp(15px,1.9vw,24px);display:block;margin-bottom:4px}
+  #qrtxt small{opacity:.6;word-break:break-all;font-size:10px}
+  #msg{top:38%;left:0;right:0;text-align:center;font-size:clamp(32px,7vw,96px);font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .25s;
+    background:linear-gradient(90deg,#ffffff,#8fe0ff,#ffffff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 4px 14px #0009)}
+  #msg.on{opacity:1}
+  #estado{bottom:18px;right:18px;font-size:12px;opacity:.6}
+  #ayuda{bottom:18px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.55;text-align:center}
+</style>
+<script src="qrcode.js"></script>
+<script src="peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="frost"></div>
+<img class="logo" id="logoA" src="antares-blanco.png" alt="Antares">
+<img class="logo" id="logoF" src="fata-logo.png" alt="FATA">
+<div class="hud" id="turno">Escaneá el QR y jugá</div>
+<div class="hud" id="sub"></div>
+<div class="hud" id="premios">Premios: 0</div>
+<div class="hud" id="cola"></div>
+<div class="hud" id="qrbox"><div id="qr"></div><div id="qrtxt"><b>Escaneá para jugar</b>Con la cámara de tu celular<br><small id="url"></small></div></div>
+<div class="hud" id="msg"></div>
+<div class="hud" id="estado">Conectando…</div>
+<div class="hud" id="ayuda">Probar sin celular: Enter = jugar con teclado · flechas o WASD = mover · espacio = bajar la garra</div>
+
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from './cannon-es.js';
+const $ = id => document.getElementById(id);
+
+/* ======== constantes ======== */
+const BX = 4.5, BZ = 3.0, TOP = 7.2, HEAD_MIN = 1.5;
+const CHUTE = {x:3.3, z:2.0, r:1.1}, HOME = {x:-3.2, z:-2.0};
+const TURN_TIME = 25, SPEED = 3.4, N_BOT = 32, N_ICE = 16, SB = 1.3;
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
+
+/* ======== escena ======== */
+const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const COLD = 0x0a2238;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(COLD); scene.fog = new THREE.Fog(COLD, 30, 64);
+const camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
+function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  const k = Math.max(1, 1.55 / camera.aspect); camera.position.set(0, 6.4 + (k - 1) * 3, 21 * k); camera.lookAt(0, 3.7, 0); }
+addEventListener('resize', resize);
+scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x3a6a90, 1.25));
+const sun = new THREE.DirectionalLight(0xf2fbff, 1.45); sun.position.set(3, 12, 9); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, {left:-8, right:8, top:9, bottom:-3, near:1, far:30}); scene.add(sun);
+for (const [c, x] of [[0x7fd8ff, -4], [0xdff6ff, 4]]){ const l = new THREE.PointLight(c, 26, 16); l.position.set(x, 6.5, 1); scene.add(l); }
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({color:c, roughness:.6, metalness:.05, ...o});
+function box(w, h, d, mat, x, y, z, parent = scene){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+function canvasTex(w, h, fn){ const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function loadImg(src, cb){ const i = new Image(); i.onload = () => cb(i); i.src = src; }
+
+/* texturas heladera */
+const frostTex = canvasTex(512, 512, (x, c) => {
+  const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#cfe9f8'); g.addColorStop(1, '#a9d2ea'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 900; i++){ x.fillStyle = 'rgba(255,255,255,' + (Math.random() * .16) + ')'; const r = 2 + Math.random() * 8; x.beginPath(); x.arc(Math.random() * 512, Math.random() * 512, r, 0, 7); x.fill(); }
+  const b = x.createLinearGradient(0, 380, 0, 512); b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(1, 'rgba(255,255,255,.5)'); x.fillStyle = b; x.fillRect(0, 380, 512, 132);
+});
+const shelfTex = canvasTex(512, 512, (x) => {
+  x.fillStyle = '#b4c8d6'; x.fillRect(0, 0, 512, 512); x.strokeStyle = '#5f7a8d'; x.lineWidth = 5;
+  for (let i = 0; i <= 512; i += 64){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2; for (let i = 6; i <= 512; i += 64){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 512); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(512, i); x.stroke(); }
+});
+shelfTex.wrapS = shelfTex.wrapT = THREE.RepeatWrapping; shelfTex.repeat.set(4.6, 3.2);
+const wallMat = new THREE.MeshStandardMaterial({map:frostTex, roughness:.85, metalness:0, emissive:0x1d3b52, emissiveMap:frostTex, emissiveIntensity:.55});
+const chrome = M(0xe6f1f8, {metalness:.45, roughness:.28});
+
+/* gabinete-heladera */
+box(2*BX + .6, 1.4, 2*BZ + .6, M(0x8fa6b6, {metalness:.5, roughness:.35}), 0, -.7, 0);               // piso
+{ const fl = new THREE.Mesh(new THREE.PlaneGeometry(2*BX + .5, 2*BZ + .5), new THREE.MeshStandardMaterial({map:shelfTex, roughness:.55, metalness:.25})); fl.rotation.x = -Math.PI / 2; fl.position.y = .012; fl.receiveShadow = true; scene.add(fl); }
+box(2*BX + 1.6, 3.2, 2*BZ + 1.6, M(0xdfeaf2, {metalness:.3, roughness:.4}), 0, -3.0, 0);                // base
+for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.3, TOP + 1.6, .3, chrome, sx * (BX + .25), (TOP + 1.6) / 2 - .1, sz * (BZ + .25));
+box(2*BX + .8, .3, .3, chrome, 0, TOP + 1.45, BZ + .25); box(2*BX + .8, .3, .3, chrome, 0, TOP + 1.45, -BZ - .25);
+box(2*BX + .6, TOP + 1.6, .2, wallMat, 0, (TOP + 1.6) / 2 - .1, -BZ - .35);                              // fondo
+for (const s of [-1, 1]) box(.14, TOP + 1.6, 2*BZ + .5, wallMat, s * (BX + .18), (TOP + 1.6) / 2 - .1, 0); // laterales
+// luz LED de heladera + manija
+box(2*BX, .12, .3, new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xdff6ff, emissiveIntensity:2.2}), 0, TOP + 1.3, BZ - .1);
+box(.16, 3.4, .22, chrome, BX + .55, 4.2, BZ + .55); for (const y of [2.7, 5.7]) box(.1, .1, .5, chrome, BX + .55, y, BZ + .38);
+const glass = new THREE.MeshPhysicalMaterial({color:0xbfe8ff, transparent:true, opacity:.08, roughness:.05, side:THREE.DoubleSide, depthWrite:false});
+const gf = new THREE.Mesh(new THREE.PlaneGeometry(2*BX + .6, TOP + 1.3), glass); gf.position.set(0, (TOP + 1.3) / 2, BZ + .25); scene.add(gf);
+// cartel: logo Antares + temperatura
+{ const tex = canvasTex(1024, 220, (x) => { x.fillStyle = '#07243d'; x.fillRect(0, 0, 1024, 220); x.strokeStyle = '#9fdcff'; x.lineWidth = 6; x.strokeRect(8, 8, 1008, 204); });
+  const mats = [M(0x0b2a44), M(0x0b2a44), M(0x0b2a44), M(0x0b2a44), new THREE.MeshBasicMaterial({map:tex}), M(0x0b2a44)];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2*BX + .8, 1.55, .4), mats); m.position.set(0, TOP + 2.35, BZ + .2); scene.add(m);
+  loadImg('antares-blanco.png', im => { const c = tex.image, x = c.getContext('2d'); const h = 170, w = h * im.width / im.height; x.drawImage(im, 512 - w / 2, 25, w, h);
+    x.fillStyle = '#7fe3ff'; x.font = '700 62px system-ui'; x.textAlign = 'center'; x.fillText('3°C', 880, 128); x.font = '600 24px system-ui'; x.fillStyle = '#bfeaff'; x.fillText('BIEN FRÍA', 880, 164);
+    x.font = '600 24px system-ui'; x.fillText('CERVEZA', 145, 100); x.fillText('ARTESANAL', 145, 134); tex.needsUpdate = true; }); }
+// bandeja de premios
+const tray = new THREE.Mesh(new THREE.CylinderGeometry(CHUTE.r, CHUTE.r, .06, 40), new THREE.MeshStandardMaterial({color:0x7fe3ff, emissive:0x2aa8e0, transparent:true, opacity:.55}));
+tray.position.set(CHUTE.x, .05, CHUTE.z); scene.add(tray);
+const trayRing = new THREE.Mesh(new THREE.TorusGeometry(CHUTE.r, .05, 10, 48), new THREE.MeshBasicMaterial({color:0xdff6ff})); trayRing.rotation.x = Math.PI / 2; trayRing.position.set(CHUTE.x, .09, CHUTE.z); scene.add(trayRing);
+
+/* ======== física ======== */
+const world = new CANNON.World({gravity:new CANNON.Vec3(0, -24, 0)});
+const mat = new CANNON.Material('toy'); world.defaultContactMaterial = new CANNON.ContactMaterial(mat, mat, {friction:.4, restitution:.14}); world.defaultMaterial = mat;
+const floor = new CANNON.Body({mass:0, shape:new CANNON.Plane(), material:mat}); floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(floor);
+for (const [hx, hy, hz, x, z] of [[.5, 8, BZ + 1, -BX - .5, 0], [.5, 8, BZ + 1, BX + .5, 0], [BX + 1, 8, .5, 0, -BZ - .5], [BX + 1, 8, .5, 0, BZ + .5]]){
+  const b = new CANNON.Body({mass:0, shape:new CANNON.Box(new CANNON.Vec3(hx, hy, hz)), material:mat}); b.position.set(x, hy, z); world.addBody(b); }
+
+/* ======== botellas Antares ======== */
+const VAR = [  // Scotch, Kölsch, Porter, Imperial Stout, Barley Wine, Honey Beer
+  {n:'Scotch', glass:0x7a2a0c}, {n:'Kölsch', glass:0xb8641a}, {n:'Porter', glass:0x2a1208},
+  {n:'Imperial Stout', glass:0x160a05}, {n:'Barley Wine', glass:0x8a3a10}, {n:'Honey Beer', glass:0x9a4a12}];
+const profile = [[0,-.75],[.17,-.75],[.215,-.7],[.222,-.55],[.222,.12],[.2,.2],[.145,.33],[.1,.46],[.092,.6],[.1,.66],[.1,.7],[0,.7]];
+const botGeo = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(p[0], p[1])), 28);
+const capGeo = new THREE.CylinderGeometry(.108, .108, .06, 20); const LABW = 1.85;
+const labGeo = new THREE.CylinderGeometry(.226, .226, .66, 24, 1, true, -LABW / 2, LABW);
+const labImg = new THREE.TextureLoader().load('etiquetas.jpg'); labImg.colorSpace = THREE.SRGBColorSpace; labImg.anisotropy = 4;
+VAR.forEach((v, i) => {
+  v.gmat = new THREE.MeshPhysicalMaterial({color:v.glass, roughness:.16, metalness:.1, clearcoat:1, clearcoatRoughness:.1, emissive:v.glass, emissiveIntensity:.22});
+  const t = labImg.clone(); t.needsUpdate = true; t.repeat.set(1 / 6, 1); t.offset.set(i / 6, 0); t.colorSpace = THREE.SRGBColorSpace;
+  v.lmat = new THREE.MeshStandardMaterial({map:t, roughness:.55, metalness:0, side:THREE.DoubleSide, emissive:0x223344, emissiveMap:t, emissiveIntensity:.35});
+});
+const capMat = M(0xc9a64a, {metalness:.6, roughness:.35});
+const toys = [];
+function crearBotella(x, y, z){
+  const vi = Math.floor(Math.random() * VAR.length), v = VAR[vi];
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(botGeo, v.gmat); b.castShadow = true; g.add(b);
+  const l = new THREE.Mesh(labGeo, v.lmat); l.position.y = -.31; g.add(l);
+  const cp = new THREE.Mesh(capGeo, capMat); cp.position.y = .715; g.add(cp);
+  g.scale.setScalar(SB); scene.add(g);
+  const body = new CANNON.Body({mass:1.7, material:mat, linearDamping:.12, angularDamping:.45});
+  for (const yy of [-.53, -.31, -.09, .13]) body.addShape(new CANNON.Sphere(.222 * SB), new CANNON.Vec3(0, yy * SB, 0));
+  body.addShape(new CANNON.Sphere(.1 * SB), new CANNON.Vec3(0, .42 * SB, 0)); body.addShape(new CANNON.Sphere(.095 * SB), new CANNON.Vec3(0, .6 * SB, 0));
+  body.position.set(x, y, z); body.quaternion.setFromEuler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28));
+  world.addBody(body); const t = {kind:'bot', vi, mesh:g, body, scale:1, base:SB, dying:false}; toys.push(t); return t;
+}
+/* ======== hielo ======== */
+const iceMat = new THREE.MeshPhysicalMaterial({color:0xeaf9ff, transparent:true, opacity:.78, roughness:.08, metalness:0, clearcoat:1, emissive:0x6fb8e0, emissiveIntensity:.18});
+const edgeMat = new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:.9});
+function crearHielo(x, y, z){
+  const sx = rnd(.42, .68), sy = sx * rnd(.8, 1.1), sz = sx * rnd(.8, 1.1);
+  const geo = new THREE.BoxGeometry(sx, sy, sz); const m = new THREE.Mesh(geo, iceMat); m.castShadow = true; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat)); scene.add(m);
+  const body = new CANNON.Body({mass:sx * sy * sz * 7, shape:new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)), material:mat, linearDamping:.1, angularDamping:.4});
+  body.position.set(x, y, z); body.quaternion.setFromEuler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28)); world.addBody(body);
+  const t = {kind:'ice', mesh:m, body, scale:1, dying:false}; toys.push(t); return t;
+}
+function posLibre(){ for (let i = 0; i < 30; i++){ const x = rnd(-BX + .8, BX - .8), z = rnd(-BZ + .8, BZ - .8); if (Math.hypot(x - CHUTE.x, z - CHUTE.z) > CHUTE.r + 1) return {x, z}; } return {x:-1, z:-1}; }
+for (let i = 0; i < N_BOT; i++){ const p = posLibre(); crearBotella(p.x, 1.2 + i * .8, p.z); }
+for (let i = 0; i < N_ICE; i++){ const p = posLibre(); crearHielo(p.x, 2 + i * .9, p.z); }
+for (let i = 0; i < 660; i++) world.step(1 / 60);          // que se asienten antes de empezar
+
+/* ======== frío: nieve y neblina ======== */
+const dotTex = canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+const NS = 240, snowPos = new Float32Array(NS * 3), snowV = new Float32Array(NS);
+for (let i = 0; i < NS; i++){ snowPos[i*3] = rnd(-BX, BX); snowPos[i*3+1] = rnd(0, TOP + 1); snowPos[i*3+2] = rnd(-BZ, BZ); snowV[i] = rnd(.25, .8); }
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({map:dotTex, size:.16, transparent:true, opacity:.85, depthWrite:false, color:0xffffff})));
+const mist = [];
+for (let i = 0; i < 7; i++){ const s = new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex, transparent:true, opacity:.16, depthWrite:false, color:0xcfeeff})); s.scale.set(6, 2.2, 1);
+  s.position.set(rnd(-BX, BX), rnd(.5, 1.6), rnd(-BZ, BZ * .6)); s.userData = {v:rnd(.08, .22) * (Math.random() < .5 ? -1 : 1)}; scene.add(s); mist.push(s); }
+
+/* ======== garra ======== */
+const clawG = new THREE.Group(); scene.add(clawG);
+const hub = new THREE.Mesh(new THREE.SphereGeometry(.26, 16, 12), M(0xe8f2f8, {metalness:.6, roughness:.3})); hub.castShadow = true; clawG.add(hub);
+const fingers = [];
+for (let i = 0; i < 3; i++){ const pivot = new THREE.Group(); pivot.rotation.y = i * Math.PI * 2 / 3; const arm = new THREE.Group(); arm.position.x = .22; pivot.add(arm);
+  box(.12, 1.05, .12, M(0xcfe3f0, {metalness:.5, roughness:.3}), 0, -.53, 0, arm); box(.15, .15, .15, M(0x4fd9ff, {emissive:0x1b86b0}), 0, -1.08, 0, arm); clawG.add(pivot); fingers.push(arm); }
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 8), M(0xb7c6d2, {metalness:.7})); scene.add(rod);
+const beam = box(2*BX + .6, .22, .26, M(0xe6f1f8, {metalness:.5}), 0, TOP + .3, 0); const carriage = box(.8, .4, .55, M(0x4fd9ff, {emissive:0x1b86b0}), 0, TOP + .3, 0);
+for (const s of [-1, 1]) box(.22, .22, 2*BZ + .6, M(0xe6f1f8, {metalness:.5}), s * (BX + .15), TOP + .3, 0);
+const claw = {x:HOME.x, z:HOME.z, y:TOP, open:1, state:'idle', t:0, held:[]};
+const clawBody = new CANNON.Body({mass:0, type:CANNON.Body.KINEMATIC, shape:new CANNON.Sphere(.2)}); clawBody.collisionFilterMask = 0; world.addBody(clawBody);
+function moveToward(tx, tz, speed, dt){ const dx = tx - claw.x, dz = tz - claw.z, d = Math.hypot(dx, dz); if (d <= speed * dt){ claw.x = tx; claw.z = tz; return true; } claw.x += dx / d * speed * dt; claw.z += dz / d * speed * dt; return false; }
+function grab(){
+  const c = toys.filter(t => t.kind === 'bot' && !t.dying).map(t => ({t, d:Math.hypot(t.body.position.x - claw.x, t.body.position.z - claw.z), dy:t.body.position.y - claw.y}))
+    .filter(o => o.d < 1.0 && o.dy > -1.5 && o.dy < .9).sort((a, b) => a.d - b.d).slice(0, 2);
+  for (const o of c){ const p = clamp(1.25 - o.d / .9, .12, .95); if (Math.random() > p) continue;
+    const con = new CANNON.PointToPointConstraint(clawBody, new CANNON.Vec3(0, -.5, 0), o.t.body, new CANNON.Vec3(0, .32 * SB, 0)); con.collideConnected = false; world.addConstraint(con);
+    claw.held.push({t:o.t, con, s:rnd(.4, .94)}); }
+}
+function slipCheck(dt){ for (let i = claw.held.length - 1; i >= 0; i--){ const h = claw.held[i]; if (Math.random() < (1 - h.s) * 1.1 * dt){ world.removeConstraint(h.con); claw.held.splice(i, 1); } } }
+function release(){ for (const h of claw.held) world.removeConstraint(h.con); claw.held = []; }
+function evaluar(){
+  let n = 0;
+  for (const t of toys){ if (t.dying || t.kind !== 'bot') continue; const p = t.body.position;
+    if (Math.hypot(p.x - CHUTE.x, p.z - CHUTE.z) < CHUTE.r && p.y < 1.4 && t.body.velocity.length() < 2.5){ t.dying = true; n++; } }
+  return n;
+}
+let input = {x:0, z:0};
+function stepClaw(dt){
+  switch (claw.state){
+    case 'idle': claw.x = clamp(claw.x + input.x * SPEED * dt, -BX + .7, BX - .7); claw.z = clamp(claw.z + input.z * SPEED * dt, -BZ + .7, BZ - .7); claw.open = approach(claw.open, 1, dt * 3); break;
+    case 'down': claw.y -= 5.5 * dt; claw.open = approach(claw.open, 1, dt * 4); if (claw.y <= HEAD_MIN){ claw.y = HEAD_MIN; claw.state = 'closing'; claw.t = 0; } break;
+    case 'closing': claw.t += dt; claw.open = Math.max(0, 1 - claw.t / .7); if (claw.t >= .8){ grab(); claw.state = 'up'; } break;
+    case 'up': claw.y += 4.4 * dt; slipCheck(dt); if (claw.y >= TOP){ claw.y = TOP; claw.state = 'moving'; } break;
+    case 'moving': slipCheck(dt); if (moveToward(CHUTE.x, CHUTE.z, 3.6, dt)){ claw.state = 'opening'; claw.t = 0; } break;
+    case 'opening': claw.t += dt; claw.open = Math.min(1, claw.t / .5); if (claw.t >= .5){ release(); claw.state = 'settle'; claw.t = 0; } break;
+    case 'settle': claw.t += dt; if (claw.t >= 2.6){ const n = evaluar(); claw.state = 'return'; onResultado(n); } break;
+    case 'return': if (moveToward(HOME.x, HOME.z, 5, dt)) claw.state = 'idle'; break;
+  }
+  const px = clawBody.position.x, py = clawBody.position.y, pz = clawBody.position.z, ny = claw.y - .25;
+  clawBody.velocity.set((claw.x - px) / dt, (ny - py) / dt, (claw.z - pz) / dt); clawBody.position.set(claw.x, ny, claw.z);
+}
+function dibujarGarra(){
+  clawG.position.set(claw.x, claw.y, claw.z); const ang = -.28 + claw.open * 1.08; fingers.forEach(a => { a.rotation.z = ang; });
+  beam.position.z = claw.z; carriage.position.set(claw.x, TOP + .3, claw.z);
+  const len = TOP + .3 - claw.y; rod.scale.set(1, len, 1); rod.position.set(claw.x, claw.y + len / 2, claw.z);
+}
+
+/* ======== juego: turnos ======== */
+let players = [], current = null, gstate = 'attract', turnT = TURN_TIME, counter = 0, premios = 0, peer = null, msgTimer = 0;
+const keys = {};
+const send = (p, o) => { try { p.conn && p.conn.open && p.conn.send(o); } catch(e){} };
+function showMsg(t, ms = 2200){ const m = $('msg'); m.textContent = t; m.classList.add('on'); clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('on'), ms); }
+function hud(){
+  const jug = current && gstate !== 'attract';
+  $('turno').textContent = jug ? ('Juega: ' + current.name + (gstate === 'playing' ? ' · ' + Math.max(0, turnT) + ' s' : '')) : 'Escaneá el QR y jugá';
+  $('sub').textContent = jug && gstate === 'playing' ? 'Mové la garra con el joystick y tocá BAJAR' : '';
+  $('cola').textContent = players.length > 1 ? 'En cola: ' + (players.length - 1) : (players.length ? '' : 'Sin jugadores');
+  $('premios').textContent = 'Cervezas ganadas: ' + premios;
+  $('qrbox').style.opacity = players.length > 1 || (players.length === 1 && gstate !== 'attract') ? .55 : 1;
+}
+function broadcastQueue(){ players.forEach((p, i) => send(p, {t:'queue', pos:i, name:p.name})); hud(); }
+function nextTurn(){
+  players = players.filter(p => !p.gone);
+  if (!players.length){ gstate = 'attract'; current = null; input = {x:0, z:0}; hud(); return; }
+  current = players[0]; gstate = 'playing'; turnT = TURN_TIME; input = {x:0, z:0}; send(current, {t:'turn', time:TURN_TIME}); broadcastQueue();
+}
+function startDrop(){ if (gstate !== 'playing' || claw.state !== 'idle') return; gstate = 'dropping'; input = {x:0, z:0}; send(current, {t:'dropping'}); claw.state = 'down'; hud(); }
+function onResultado(n){
+  const p = current; let code = null;
+  if (n > 0){ premios += n; code = 'ANTARES-' + Math.random().toString(36).slice(2, 6).toUpperCase(); showMsg('¡SALUD!', 2800); } else showMsg('¡Casi!', 2000);
+  if (p) send(p, {t:'result', win:n > 0, code});
+  gstate = 'result'; hud();
+  setTimeout(() => { if (p && players.includes(p)){ players = players.filter(x => x !== p); players.push(p); } nextTurn(); }, 3200);
+}
+setInterval(() => { if (gstate === 'playing'){ turnT--; if (current) send(current, {t:'time', s:turnT}); hud(); if (turnT <= 0) startDrop(); } }, 1000);
+
+/* limpieza de botellas entregadas y reposición */
+function actualizarToys(dt){
+  for (let i = toys.length - 1; i >= 0; i--){ const t = toys[i];
+    if (t.dying){ t.scale -= dt * 2.5; t.mesh.scale.setScalar(Math.max(.001, t.scale) * (t.base || 1)); if (t.scale <= .02){ scene.remove(t.mesh); world.removeBody(t.body); toys.splice(i, 1); const p = posLibre(); crearBotella(p.x, TOP - 1, p.z); continue; } }
+    t.mesh.position.copy(t.body.position); t.mesh.quaternion.copy(t.body.quaternion); }
+}
+
+/* ======== conexión con los celulares ======== */
+function onConn(conn){
+  const p = {conn, name:'Jugador ' + (++counter), id:conn.peer, gone:false};
+  conn.on('open', () => { players.push(p); send(p, {t:'hello', name:p.name}); if (gstate === 'attract') nextTurn(); else broadcastQueue(); });
+  conn.on('data', d => { if (!d) return;
+    if (d.t === 'mv' && p === current && gstate === 'playing'){ input = {x:clamp(+d.x || 0, -1, 1), z:clamp(+d.z || 0, -1, 1)}; }
+    else if (d.t === 'drop' && p === current) startDrop(); });
+  const bye = () => { p.gone = true; const was = current === p; players = players.filter(x => x !== p); if (was && gstate === 'playing'){ nextTurn(); } else broadcastQueue(); };
+  conn.on('close', bye); conn.on('error', bye);
+}
+function iniciarPeer(){
+  const id = 'antares-' + Math.random().toString(36).slice(2, 6);
+  try { peer = new Peer(id); } catch(e){ $('estado').textContent = 'No cargó PeerJS'; return; }
+  peer.on('open', pid => {
+    const url = new URL('control.html?id=' + pid, location.href).href; $('url').textContent = url;
+    try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); $('qr').innerHTML = qr.createSvgTag(4, 0); } catch(e){ $('qr').textContent = 'QR'; }
+    $('estado').textContent = 'Listo · ' + pid;
+  });
+  peer.on('connection', onConn);
+  peer.on('error', e => { if (e.type === 'unavailable-id') iniciarPeer(); else $('estado').textContent = 'Sin conexión (' + e.type + '). Revisá internet.'; });
+  peer.on('disconnected', () => { $('estado').textContent = 'Reconectando…'; try { peer.reconnect(); } catch(e){} });
+}
+iniciarPeer();
+
+/* ======== teclado para probar sin celular ======== */
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Enter' && !players.some(p => p.local)){ const p = {local:true, name:'Teclado', gone:false}; players.push(p); if (gstate === 'attract') nextTurn(); else broadcastQueue(); }
+  if (e.code === 'Space'){ e.preventDefault(); if (current && current.local) startDrop(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+/* ======== loop ======== */
+let last = performance.now();
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt = Math.min(.05, (now - last) / 1000) || .016; last = now;
+  if (current && current.local && gstate === 'playing') input = {x:(keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), z:(keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0)};
+  if (gstate === 'attract' && claw.state === 'idle'){ claw.x = Math.sin(now / 1800) * (BX - 1.2); claw.z = Math.cos(now / 2300) * (BZ - 1.2); }
+  stepClaw(dt); world.step(1 / 60, dt, 4); actualizarToys(dt); dibujarGarra();
+  for (let i = 0; i < NS; i++){ let y = snowPos[i*3+1] - snowV[i] * dt; if (y < .1){ y = TOP + 1; snowPos[i*3] = rnd(-BX, BX); snowPos[i*3+2] = rnd(-BZ, BZ); } snowPos[i*3+1] = y; snowPos[i*3] += Math.sin(now / 1500 + i) * .003; }
+  snowGeo.attributes.position.needsUpdate = true;
+  for (const s of mist){ s.position.x += s.userData.v * dt; if (Math.abs(s.position.x) > BX + 1) s.userData.v *= -1; }
+  const pulse = .5 + .5 * Math.sin(now / 300); tray.material.opacity = .4 + pulse * .25;
+  renderer.render(scene, camera);
+}
+window.__g = {toys, claw, world, BX, BZ};
+resize(); hud(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

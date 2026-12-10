@@ -1,0 +1,11 @@
+GARRA ANTARES - demo (FATA)
+
+SUBIR: carpeta "garra-antares" completa al repo ar-prueba (todos los archivos).
+PANTALLA (TV/proyector): https://elzibe-prog.github.io/ar-prueba/garra-antares/
+Los celulares entran escaneando el QR de la pantalla (control.html).
+Probar sin celu: Enter = jugar, flechas/WASD = mover, espacio = bajar.
+
+LOGOS: antares-blanco.png / antares-negro.png (del archivo que pasaste) y fata-logo.png.
+fata-logo.png es una recreación aproximada: reemplazalo con el logo real (mismo nombre).
+Etiquetas de botella: etiquetas.jpg (recortadas de la foto).
+Ajustes en index.html: N_BOT (botellas), N_ICE (hielos), TURN_TIME (segundos por turno).

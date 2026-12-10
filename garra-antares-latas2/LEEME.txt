@@ -1,0 +1,13 @@
+GARRA ANTARES - LATAS v2 (FATA)
+
+SUBIR: carpeta "garra-antares-latas2" completa al repo ar-prueba.
+PANTALLA: https://elzibe-prog.github.io/ar-prueba/garra-antares-latas2/   (los celulares entran con el QR)
+Sin celu: Enter = jugar, flechas/WASD = mover, espacio = bajar.
+
+REGLAS: cada escaneo = 1 participante con 3 intentos. Si gana (lata en el recinto), termina su turno y ve "GANASTE" + código;
+un operador le entrega una lata o un vale. Si agota los 3 intentos, termina igual. Para jugar de nuevo debe escanear el QR otra vez.
+En pantalla (abajo a la derecha) aparece la lista "Premios a entregar" con nombre y código.
+
+OPERADOR: botón "＋ Latas" (o tecla L) suma 12 latas. Refrescar la página reinicia el montón. No caen latas solas.
+Ajustes en index.html: N_CAN, N_ICE, TURN_TIME (segundos por intento), ATT (intentos).
+fata-logo.png es una recreación: reemplazar por el real con el mismo nombre.

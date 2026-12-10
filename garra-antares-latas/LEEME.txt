@@ -1,0 +1,10 @@
+GARRA ANTARES - versión LATAS (FATA)
+
+SUBIR: carpeta "garra-antares-latas" completa al repo ar-prueba.
+PANTALLA: https://elzibe-prog.github.io/ar-prueba/garra-antares-latas/
+Los celulares entran con el QR (control.html). Sin celu: Enter = jugar, flechas/WASD = mover, espacio = bajar.
+
+- Latas: latas.jpg (las 5 variedades recortadas de tu imagen). Cambiar cantidad en index.html: N_CAN (latas), N_ICE (hielos).
+- Las latas que caen al recinto de premios (esquina derecha, acrílico) se cuentan y se reponen desde arriba.
+- Al abrir tarda unos segundos en "enfriar las latas" (arma el montón); abrir la pantalla antes del evento.
+- fata-logo.png es una recreación: reemplazar por el logo real con el mismo nombre.

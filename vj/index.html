@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CADÁVER EXQUISITO VISUAL · PANTALLA</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05050c;color:#fff;font-family:system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #liq{filter:blur(9px) contrast(14);mix-blend-mode:screen;opacity:.9}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+  .hud{position:fixed;z-index:5;pointer-events:none;text-shadow:0 2px 8px #000a}
+  #titulo{top:16px;left:0;right:0;text-align:center;font-weight:800;letter-spacing:.3em;font-size:clamp(12px,1.5vw,20px);opacity:.8}
+  #cuenta{top:calc(16px + clamp(12px,1.5vw,20px) + 8px);left:0;right:0;text-align:center;font-size:clamp(11px,1.1vw,15px);opacity:.55}
+  #logo{position:fixed;z-index:6;right:18px;top:14px;height:clamp(38px,5vw,70px);border-radius:10px;opacity:.95;pointer-events:none}
+  #centro{top:46%;left:0;right:0;text-align:center;font-size:clamp(16px,2.4vw,34px);font-weight:700;opacity:0;transition:opacity .6s}
+  #centro.on{opacity:.85}
+  #qrbox{left:18px;bottom:18px;display:none;gap:12px;align-items:center;background:#0a0a18cc;border:1px solid #ffffff33;padding:10px 14px;border-radius:14px}
+  #qr{width:clamp(90px,11vw,160px);height:clamp(90px,11vw,160px);background:#fff;padding:6px;border-radius:8px;box-sizing:border-box}
+  #qr svg{width:100%;height:100%}
+  #qrtxt{font-size:clamp(12px,1.3vw,17px);line-height:1.35;max-width:210px}
+  #qrtxt b{display:block;font-size:clamp(15px,1.8vw,22px);margin-bottom:4px}
+  #qrtxt small{opacity:.55;word-break:break-all;font-size:10px}
+  #estado{left:16px;bottom:2px;font-size:10px;opacity:.5}
+  #inicio{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 40%,#1a1040,#05050c 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px}
+  #inicio h1{margin:0;font-size:clamp(24px,5vw,60px);letter-spacing:.18em}
+  #inicio p{margin:0;opacity:.7;font-size:clamp(13px,1.6vw,20px);max-width:560px;line-height:1.4}
+  button{font:inherit;color:#fff;background:#ffffff1c;border:1px solid #ffffff44;border-radius:10px;padding:8px 12px;cursor:pointer}
+  button.on{background:#fff;color:#000}
+  #btn{font-size:20px;font-weight:800;padding:16px 34px;background:linear-gradient(90deg,#ff4d9d,#7c5cff,#2de2e6);border:0}
+  #panel{position:fixed;left:0;right:0;bottom:0;z-index:20;display:none;background:#0a0a18ee;border-top:1px solid #ffffff33;padding:10px 14px;font-size:13px}
+  #panel .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+  #panel .grp{display:flex;align-items:center;gap:5px}
+  #panel label{opacity:.65;font-size:12px}
+  #panel input[type=range]{width:110px}
+  #chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{display:flex;align-items:center;gap:6px;background:#ffffff14;border-radius:999px;padding:3px 4px 3px 10px;font-size:12px}
+  .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .chip button{padding:0 8px;border-radius:999px;font-size:12px}
+  #tools{position:fixed;right:14px;bottom:14px;z-index:19;display:none;gap:8px}
+</style>
+<script src="config.js"></script>
+<script src="vj.js"></script>
+<script src="qrcode.js"></script>
+<script src="peerjs.min.js"></script>
+</head>
+<body>
+<canvas id="geo"></canvas>
+<canvas id="liq"></canvas>
+<div id="vig"></div><div id="flash"></div>
+<img id="logo" src="fata-logo.png" alt="FATA">
+<div class="hud" id="titulo"></div>
+<div class="hud" id="cuenta"></div>
+<div class="hud" id="centro"></div>
+<div class="hud" id="qrbox"><div id="qr"></div><div id="qrtxt"><b>Sumá tu parte</b>Escaneá con la cámara<br><small id="url"></small></div></div>
+<div class="hud" id="estado"></div>
+
+<div id="inicio">
+  <h1 id="ini-t"></h1>
+  <p id="ini-s"></p>
+  <button id="btn">ENTRAR · PANTALLA COMPLETA</button>
+  <p style="font-size:12px;opacity:.45">Tip: H = panel del operador · F = pantalla completa · Espacio = congelar</p>
+</div>
+<div id="tools"><button id="bPanel">⚙ Panel</button></div>
+
+<div id="panel">
+  <div class="row">
+    <div class="grp"><label>Pulso</label><button id="bm">−</button><b id="bv" style="min-width:64px;text-align:center"></b><button id="bp">+</button></div>
+    <div class="grp"><label>Calidoscopio</label><span id="symB"></span><button id="bMir">Espejo</button></div>
+    <div class="grp"><label>Hilos</label><button id="bHil"></button></div>
+    <div class="grp"><label>Paleta</label><button id="bPal"></button></div>
+    <div class="grp"><button id="bSac">Geometría sagrada</button><button id="bFlash">⚡ Flash</button><button id="bFreeze">⏸ Congelar</button></div>
+    <div class="grp"><label>Estela</label><input type="range" id="fFade" min="3" max="40" value="16"></div>
+    <div class="grp"><label>Líquido</label><input type="range" id="fLiq" min="0" max="100" value="90"></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="grp"><button id="bClr">Limpiar</button><button id="bSim">+ Celu de prueba</button><button id="bFs">⛶ Pantalla completa</button><button id="bHide">Ocultar panel</button></div>
+    <div id="chips"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const gc = $('geo'), g = gc.getContext('2d'), lc = $('liq'), l = lc.getContext('2d');
+$('titulo').textContent = VJ.titulo; $('ini-t').textContent = VJ.titulo; $('ini-s').textContent = VJ.subtitulo + '. Cada persona elige un color y una forma desde su celu; entre todos arman una sola imagen.';
+const MAX = Math.min(8, VJ.maxCelus || 8), TAU = Math.PI * 2, RATE = [.5, 1, 2, 4];
+const P = {bpm: VJ.bpm || 120, sym: VJ.simetria || 6, mirror: false, hilos: 1, pal: 0, sac: true, fade: .16, liq: .9, flash: 0, freeze: false};
+const slots = Array(MAX).fill(null), players = [];
+let W, H, cx, cy, U, running = false, panelOn = false, peer = null, hueSeed = Math.random() * 360, T0 = performance.now() / 1000, tAcc = 0;
+const PALS = ['Libre', 'Fuego', 'Hielo', 'Neón']; const HILN = ['No', 'En cadena', 'Todos con todos'];
+const pmap = h => { h = ((h % 360) + 360) % 360; if (P.pal === 1) return 345 + h / 360 * 75; if (P.pal === 2) return 165 + h / 360 * 90; if (P.pal === 3) return [320, 185, 75, 265][Math.floor(h / 90) % 4]; return h; };
+function resize(){ W = gc.width = innerWidth; H = gc.height = innerHeight; lc.width = W >> 1; lc.height = H >> 1; cx = W / 2; cy = H / 2; U = Math.min(W, H) * .5; g.fillStyle = '#05050c'; g.fillRect(0, 0, W, H); }
+addEventListener('resize', resize); resize();
+
+/* ===== jugadores ===== */
+function mkPlayer(slot, conn, sim, demo){
+  hueSeed = (hueSeed + 137.5) % 360;
+  const p = {slot, conn, sim: !!sim, demo: !!demo, h: Math.round(hueSeed), s: slot % 6, x: Math.random() * 1.2 - .6, y: Math.random() * 1.2 - .6, tx: 0, ty: 0, z: .5, zs: .5, n: 6, r: 1, d: false, wasD: false, ph: Math.random() * TAU, last: Date.now(), warned: false, dx: 0, dy: 0, wob: Math.random() * 9};
+  p.tx = p.x; p.ty = p.y; slots[slot] = p; players.push(p); chips(); return p;
+}
+function release(p){ const i = players.indexOf(p); if (i >= 0) players.splice(i, 1); if (slots[p.slot] === p) slots[p.slot] = null; chips(); }
+const reales = () => players.filter(p => !p.demo && !p.sim).length;
+const humanos = () => players.filter(p => !p.demo).length;
+function demoSync(){ // pantalla viva mientras no haya nadie
+  const hay = humanos() > 0;
+  if (hay){ for (const p of players.filter(x => x.demo)) release(p); }
+  else if (running && !players.some(x => x.demo)){ for (let i = 0; i < 3; i++){ const sl = slots.indexOf(null); if (sl < 0) break; const p = mkPlayer(sl, null, true, true); p.s = [0, 3, 1][i]; } }
+}
+function freeSlot(){ let s = slots.indexOf(null); if (s < 0){ const d = players.find(p => p.demo); if (d){ s = d.slot; release(d); } } return s; }
+function kick(p, why){ try { p.conn && p.conn.open && p.conn.send({t: 'kick', why}); } catch(e){} release(p); const c = p.conn; setTimeout(() => { try { c && c.close(); } catch(e){} }, 400); demoSync(); }
+function chips(){ const el = $('chips'); el.innerHTML = ''; for (const p of players){ if (p.demo) continue; const d = document.createElement('div'); d.className = 'chip'; d.innerHTML = '<i style="background:hsl(' + pmap(p.h) + ',90%,60%)"></i>' + (p.sim ? 'prueba ' : 'celu ') + (p.slot + 1) + ' · ' + VJL.SHAPES[p.s].n; const b = document.createElement('button'); b.textContent = '✕'; b.title = 'Liberar lugar'; b.onclick = () => { if (p.sim){ release(p); demoSync(); } else kick(p, 'host'); }; d.appendChild(b); el.appendChild(d); }
+  $('cuenta').textContent = humanos() + ' / ' + MAX + ' manos · ' + P.bpm + ' bpm'; }
+const broadcast = m => { for (const p of players) try { p.conn && p.conn.open && p.conn.send(m); } catch(e){} };
+
+/* ===== conexión ===== */
+function addPlayer(conn){
+  conn.on('open', () => {
+    const sl = freeSlot();
+    if (sl < 0){ try { conn.send({t: 'full', max: MAX}); } catch(e){} setTimeout(() => { try { conn.close(); } catch(e){} }, 300); return; }
+    for (const d of players.filter(x => x.demo)) release(d);
+    const p = mkPlayer(sl, conn); demoSync();
+    conn.send({t: 'hello', slot: sl, h: p.h, s: p.s, n: p.n, r: p.r, z: p.z, max: MAX, bpm: P.bpm});
+    conn.on('data', d => { if (!d) return; p.last = Date.now(); p.warned = false;
+      if (d.t === 'u'){ if (typeof d.h === 'number') p.h = d.h; if (d.s >= 0 && d.s < 6) p.s = d.s | 0; if (typeof d.x === 'number'){ p.tx = Math.max(-1, Math.min(1, d.x)); p.ty = Math.max(-1, Math.min(1, d.y)); } if (typeof d.z === 'number') p.z = Math.max(0, Math.min(1, d.z)); if (d.n) p.n = Math.max(3, Math.min(12, d.n | 0)); if (d.r >= 0 && d.r <= 3) p.r = d.r | 0; p.d = !!d.d; }
+      else if (d.t === 'bye'){ release(p); demoSync(); try { conn.close(); } catch(e){} } });
+    const bye = () => { if (slots[p.slot] === p){ release(p); demoSync(); } };
+    conn.on('close', bye); conn.on('error', bye);
+  });
+}
+setInterval(() => { if (!running) return; broadcast({t: 'st', n: humanos(), max: MAX}); const now = Date.now(), lim = VJ.inactivoSeg || 0; if (!lim) return;
+  for (const p of players.slice()){ if (p.sim || p.demo) continue; const idle = (now - p.last) / 1000; if (idle >= lim) kick(p, 'idle'); else if (idle >= lim - 20 && !p.warned){ p.warned = true; try { p.conn.send({t: 'idle', left: Math.round(lim - idle)}); } catch(e){} } } }, 1000);
+function iniciarPeer(){
+  const id = 'vj-' + Math.random().toString(36).slice(2, 6);
+  try { peer = new Peer(id, VJL.peerOpts()); } catch(e){ $('estado').textContent = 'No cargó PeerJS'; return; }
+  peer.on('open', pid => { const srv = new URLSearchParams(location.search).get('srv'); const url = new URL('celu.html?id=' + pid + (srv ? '&srv=' + srv : ''), location.href).href; $('url').textContent = url;
+    try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); $('qr').innerHTML = qr.createSvgTag(4, 0); } catch(e){ $('qr').textContent = 'QR'; }
+    $('qrbox').style.display = 'flex'; $('estado').textContent = 'Listo · ' + pid; });
+  peer.on('connection', addPlayer);
+  peer.on('error', e => { if (e.type === 'unavailable-id') iniciarPeer(); else $('estado').textContent = 'Sin conexión (' + e.type + '). Revisá internet.'; });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch(e){} });
+}
+
+/* ===== panel ===== */
+const goFs = () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()); } catch(e){} };
+$('btn').addEventListener('click', () => { running = true; $('inicio').remove(); $('tools').style.display = 'flex'; $('qrbox').style.display = 'none'; iniciarPeer(); demoSync(); chips(); goFs(); });
+function panelShow(on){ panelOn = on; $('panel').style.display = on ? 'block' : 'none'; $('tools').style.display = on || !running ? 'none' : 'flex'; }
+$('bPanel').onclick = () => panelShow(true); $('bHide').onclick = () => panelShow(false); $('bFs').onclick = goFs;
+addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H') panelShow(!panelOn); else if (e.key === 'f' || e.key === 'F') goFs(); else if (e.code === 'Space'){ e.preventDefault(); setFreeze(!P.freeze); } else if (e.key === 'g' || e.key === 'G') $('bSac').click(); });
+function setBpm(n){ P.bpm = Math.max(60, Math.min(180, n)); $('bv').textContent = P.bpm + ' bpm'; broadcast({t: 'bpm', bpm: P.bpm}); chips(); }
+$('bm').onclick = () => setBpm(P.bpm - 5); $('bp').onclick = () => setBpm(P.bpm + 5); setBpm(P.bpm);
+[1, 2, 3, 4, 6, 8, 12].forEach(n => { const b = document.createElement('button'); b.textContent = n; b.dataset.n = n; if (n === P.sym) b.classList.add('on'); b.onclick = () => { P.sym = n; [...$('symB').children].forEach(x => x.classList.toggle('on', +x.dataset.n === n)); }; $('symB').appendChild(b); });
+$('bMir').onclick = () => { P.mirror = !P.mirror; $('bMir').classList.toggle('on', P.mirror); };
+const lab = () => { $('bHil').textContent = HILN[P.hilos]; $('bPal').textContent = PALS[P.pal]; }; lab();
+$('bHil').onclick = () => { P.hilos = (P.hilos + 1) % 3; lab(); }; $('bPal').onclick = () => { P.pal = (P.pal + 1) % 4; lab(); chips(); };
+$('bSac').classList.add('on'); $('bSac').onclick = () => { P.sac = !P.sac; $('bSac').classList.toggle('on', P.sac); };
+$('bFlash').onclick = () => { P.flash = 8; };
+function setFreeze(f){ P.freeze = f; $('bFreeze').textContent = f ? '▶ Seguir' : '⏸ Congelar'; $('bFreeze').classList.toggle('on', f); }
+$('bFreeze').onclick = () => setFreeze(!P.freeze);
+$('fFade').oninput = e => { P.fade = e.target.value / 100; }; $('fLiq').oninput = e => { P.liq = e.target.value / 100; lc.style.opacity = P.liq; };
+$('bClr').onclick = () => { g.globalCompositeOperation = 'source-over'; g.fillStyle = '#05050c'; g.fillRect(0, 0, W, H); };
+$('bSim').onclick = () => { const sl = freeSlot(); if (sl < 0) return; const p = mkPlayer(sl, null, true); p.s = Math.floor(Math.random() * 6); p.n = 3 + Math.floor(Math.random() * 8); p.r = Math.floor(Math.random() * 4); };
+
+/* ===== animación ===== */
+const rb = {x: 0, y: 0};
+let ripples = [], lastBeat = 0, last = performance.now();
+function simMove(p, t){ if (!p.sim && !p.demo) return; const k = p.wob; p.tx = Math.sin(t * .31 + k) * .75; p.ty = Math.cos(t * .23 + k * 1.7) * .7; p.z = .35 + .35 * (.5 + .5 * Math.sin(t * .4 + k)); p.h = (p.h + .08) % 360; if (!p.demo && Math.random() < .002){ p.s = Math.floor(Math.random() * 6); } if (p.demo && Math.random() < .0015){ p.s = Math.floor(Math.random() * 6); } p.d = Math.sin(t * .7 + k) > .6; }
+function symLoop(ctx, fn){ const S = P.sym, rot = tAcc * .03; for (let k = 0; k < S; k++){ for (let m = 0; m < (P.mirror ? 2 : 1); m++){ ctx.save(); ctx.rotate(k * TAU / S + rot); if (m) ctx.scale(1, -1); fn(k, m); ctx.restore(); } } }
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!running) { g.fillStyle = '#05050c'; g.fillRect(0, 0, W, H); return; }
+  if (!P.freeze) tAcc += dt;
+  const t = tAcc, beat = t * P.bpm / 60, bi = Math.floor(beat);
+  if (!P.freeze && bi !== lastBeat){ lastBeat = bi; if (P.flash > 0){ P.flash--; $('flash').style.opacity = .85; } }
+  $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 4);
+  const kk = 1 - Math.pow(.002, dt);
+  for (const p of players){ if (!P.freeze) simMove(p, t); p.x += (p.tx - p.x) * kk; p.y += (p.ty - p.y) * kk; p.zs += ((p.z * (p.d ? 1.3 : 1)) - p.zs) * kk;
+    p.dx = Math.sin(t * .5 + p.ph) * .05; p.dy = Math.cos(t * .43 + p.ph) * .05;
+    if (p.wasD && !p.d) ripples.push({x: p.x, y: p.y, r: 0, h: p.h, life: 1}); p.wasD = p.d; }
+  const bpAll = beat % 1, pulAll = Math.pow(1 - bpAll, 2.5);
+  // estela
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(5,5,12,${P.freeze ? 0 : P.fade})`; g.fillRect(0, 0, W, H);
+  l.globalCompositeOperation = 'source-over'; l.fillStyle = '#000'; l.fillRect(0, 0, lc.width, lc.height);
+  g.globalCompositeOperation = 'screen'; l.globalCompositeOperation = 'screen';
+  const symK = P.sym === 1 ? 1 : Math.max(.5, 1.5 / Math.sqrt(P.sym)), act = players.slice().sort((a, b) => a.slot - b.slot), pos = act.map(p => ({p, x: (p.x + p.dx) * U * .95, y: (p.y + p.dy) * U * .95, s: U * (.16 + .42 * p.zs) * symK, h: pmap(p.h)}));
+  let hs = 0, hc = 0; for (const o of pos){ hs += Math.sin(o.h * TAU / 360); hc += Math.cos(o.h * TAU / 360); } const hAvg = pos.length ? (Math.atan2(hs, hc) * 360 / TAU + 360) % 360 : 210;
+  // geometría sagrada colectiva: flor de la vida
+  g.save(); g.translate(cx, cy); g.rotate(t * .02);
+  if (P.sac){ const R = U * .3, a = .10 + .12 * pulAll; g.lineWidth = 1.2; g.strokeStyle = VJL.col(hAvg, a); g.beginPath(); g.moveTo(R, 0); g.arc(0, 0, R, 0, TAU);
+    for (const [ring, cnt] of [[1, 6], [2, 12]]) for (let i = 0; i < cnt; i++){ const ang = i / cnt * TAU + (ring === 2 ? Math.PI / 12 : 0), d = ring === 1 ? R : R * 1.732 * (i % 2 ? 1 : 1.155); const px = Math.cos(ang) * (ring === 1 ? R : R * (i % 2 ? 1.732 : 2)), py = Math.sin(ang) * (ring === 1 ? R : R * (i % 2 ? 1.732 : 2)); g.moveTo(px + R, py); g.arc(px, py, R, 0, TAU); }
+    g.stroke(); g.beginPath(); g.arc(0, 0, R * 3.05, 0, TAU); g.strokeStyle = VJL.col(hAvg + 40, a * .8); g.stroke(); }
+  g.restore();
+  // formas de cada mano (con calidoscopio)
+  g.save(); g.translate(cx, cy); g.globalAlpha = .75;
+  symLoop(g, () => { for (const o of pos){ const p = o.p, rate = RATE[p.r], bp = (beat * rate) % 1, pul = Math.pow(1 - bp, 2.5); if (p.s !== 0) VJL.drawShape(g, p.s, o.x, o.y, o.s, p.n, o.h, t, pul, bp, p.ph, false); } });
+  // hilos entre manos y puentes por cercanía
+  if (pos.length > 1){ symLoop(g, () => {
+    const pairs = []; if (P.hilos === 1){ for (let i = 0; i < pos.length; i++){ if (pos.length === 2 && i === 1) break; pairs.push([pos[i], pos[(i + 1) % pos.length]]); } } else if (P.hilos === 2){ for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) pairs.push([pos[i], pos[j]]); }
+    for (const [a, b] of pairs){ const gr = g.createLinearGradient(a.x, a.y, b.x, b.y); gr.addColorStop(0, VJL.col(a.h, .5 + .3 * pulAll)); gr.addColorStop(1, VJL.col(b.h, .5 + .3 * pulAll)); g.strokeStyle = gr; g.lineWidth = 1.3; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+    for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++){ const a = pos[i], b = pos[j], d = Math.hypot(a.x - b.x, a.y - b.y), lim = U * .55; if (d < lim){ const k = 1 - d / lim, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, mh = (Math.atan2(Math.sin(a.h * TAU / 360) + Math.sin(b.h * TAU / 360), Math.cos(a.h * TAU / 360) + Math.cos(b.h * TAU / 360)) * 360 / TAU + 360) % 360;
+      g.strokeStyle = VJL.col(mh, .35 + k * .6, 70); g.lineWidth = 1 + k * 3; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.beginPath(); g.arc(mx, my, U * .05 + k * U * .16 * (.6 + pulAll * .6), 0, TAU); g.stroke(); } } }); }
+  // ondas que dejan al soltar
+  ripples = ripples.filter(r => r.life > 0); for (const r of ripples){ r.r += dt * U * 1.3; r.life -= dt * .7; }
+  if (ripples.length) symLoop(g, () => { for (const r of ripples){ g.beginPath(); g.arc(r.x * U * .95, r.y * U * .95, r.r, 0, TAU); g.strokeStyle = VJL.col(pmap(r.h), Math.max(0, r.life) * .8); g.lineWidth = 2 + r.life * 3; g.stroke(); } });
+  g.restore();
+  // líquido (efecto gota con desenfoque + contraste)
+  l.save(); l.scale(.5, .5); l.translate(cx, cy);
+  symLoop(l, () => { for (const o of pos){ const p = o.p, rate = RATE[p.r], pul = Math.pow(1 - ((beat * rate) % 1), 2.5), big = p.s === 0, r0 = o.s * (big ? (.55 + .35 * pul) : (.2 + .15 * pul));
+    l.fillStyle = `hsl(${o.h},100%,46%)`; l.beginPath(); l.arc(o.x, o.y, r0, 0, TAU); l.fill();
+    if (big){ for (let i = 0; i < 3; i++){ const a = t * (.8 + i * .35) + p.ph + i * 2.1, d = o.s * (.95 + .3 * Math.sin(t + i * 1.7)); l.beginPath(); l.arc(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, o.s * (.2 + .1 * pul), 0, TAU); l.fill(); } } } });
+  l.restore();
+  $('centro').textContent = humanos() ? '' : VJ.subtitulo; $('centro').classList.toggle('on', !humanos() && running);
+}
+window.__vj = {P, players, slots, get running(){ return running; }};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

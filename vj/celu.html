@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>VJ · Tu parte</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#05050c;color:#fff;font-family:system-ui,sans-serif;touch-action:none}
+  #app{height:100dvh;display:none;flex-direction:column;padding:8px 10px 10px;gap:8px}
+  #top{display:flex;align-items:center;gap:8px;font-size:13px;min-height:30px}
+  #dot{width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 12px currentColor}
+  #info{margin-left:auto;opacity:.6;font-size:12px}
+  button{font:inherit;color:#fff;background:#ffffff1c;border:1px solid #ffffff40;border-radius:10px;padding:6px 10px}
+  #padw{flex:1;min-height:180px;position:relative;border-radius:18px;overflow:hidden;border:1px solid #ffffff33;touch-action:none}
+  #pad{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  #hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;opacity:.5;pointer-events:none}
+  #ctl{display:flex;flex-direction:column;gap:7px}
+  #hue{-webkit-appearance:none;appearance:none;width:100%;height:30px;border-radius:15px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);outline:0;margin:0}
+  #hue::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #000a;box-shadow:0 0 0 2px #fff}
+  #hue::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid #000a}
+  #shapes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  #shapes button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0;font-size:10px}
+  #shapes button b{font-size:20px;line-height:1.1;font-weight:400}
+  #shapes button.on{background:#fff;color:#000}
+  .sl{display:grid;grid-template-columns:58px 1fr 34px;align-items:center;gap:8px;font-size:12px}
+  .sl input{width:100%;accent-color:#fff}
+  .sl output{opacity:.6;text-align:right}
+  #cover,#idle{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 35%,#1a1040,#05050c 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:26px}
+  #idle{display:none;background:#000d;z-index:30}
+  h1,h2{margin:0}
+  #cover p,#idle p{margin:0;opacity:.8;max-width:320px;line-height:1.4}
+  #go,#keep{font-size:19px;font-weight:800;padding:14px 28px;border:0;color:#fff;background:linear-gradient(90deg,#ff4d9d,#7c5cff,#2de2e6);border-radius:14px}
+</style>
+<script src="config.js"></script>
+<script src="vj.js"></script>
+<script src="peerjs.min.js"></script>
+</head>
+<body>
+<div id="cover"><h1>TU PARTE DE LA IMAGEN</h1><p id="cp">Elegís un color y una forma, y movés tu dedo para dibujar en la pantalla grande junto con los demás.</p><button id="go">ENTRAR</button></div>
+<div id="idle"><h2>¿Seguís ahí?</h2><p id="idlep"></p><button id="keep">SÍ, SIGO</button></div>
+<div id="app">
+  <div id="top"><span id="dot"></span><b id="nom">Tu parte</b><span id="info"></span><button id="bye" style="padding:4px 10px">Salir</button></div>
+  <div id="padw"><canvas id="pad"></canvas><div id="hint">Tocá y arrastrá · mantené apretado para crecer</div></div>
+  <div id="ctl">
+    <input type="range" id="hue" min="0" max="359" value="0" aria-label="Color">
+    <div id="shapes"></div>
+    <div class="sl"><span>Tamaño</span><input type="range" id="sz" min="10" max="100" value="50"><output id="szo"></output></div>
+    <div class="sl"><span>Lados</span><input type="range" id="nn" min="3" max="12" value="6"><output id="nno"></output></div>
+    <div class="sl"><span>Latido</span><input type="range" id="rr" min="0" max="3" value="1"><output id="rro"></output></div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id), RATE = [.5, 1, 2, 4], RN = ['÷2', '×1', '×2', '×4'];
+const ID = new URLSearchParams(location.search).get('id');
+const S = {h: 200, s: 0, x: 0, y: 0, z: .5, n: 6, r: 1, d: false};
+let peer = null, conn = null, ready = false, bpm = 120, waitTimer = null, lastSend = 0, dirty = false, holdT = 0, held = false, ph = Math.random() * 6.28;
+const pad = $('pad'), c = pad.getContext('2d');
+function sizePad(){ const r = $('padw').getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1); pad.width = r.width * dp; pad.height = r.height * dp; c.setTransform(dp, 0, 0, dp, 0, 0); }
+addEventListener('resize', sizePad);
+
+/* ----- UI ----- */
+VJL.SHAPES.forEach((sh, i) => { const b = document.createElement('button'); b.innerHTML = '<b>' + sh.g + '</b>' + sh.n; b.dataset.i = i; b.onclick = () => { S.s = i; paintUI(); push(true); }; $('shapes').appendChild(b); });
+function paintUI(){
+  [...$('shapes').children].forEach(b => b.classList.toggle('on', +b.dataset.i === S.s));
+  $('dot').style.background = VJL.col(S.h, 1); $('dot').style.color = VJL.col(S.h, 1);
+  $('szo').textContent = Math.round(S.z * 100); $('nno').textContent = S.n; $('rro').textContent = RN[S.r];
+  $('nn').disabled = S.s === 0 || S.s === 4; $('nn').style.opacity = $('nn').disabled ? .3 : 1; $('nom').textContent = VJL.SHAPES[S.s].n;
+}
+$('hue').oninput = e => { S.h = +e.target.value; paintUI(); push(); };
+$('sz').oninput = e => { S.z = e.target.value / 100; paintUI(); push(); };
+$('nn').oninput = e => { S.n = +e.target.value; paintUI(); push(); };
+$('rr').oninput = e => { S.r = +e.target.value; paintUI(); push(); };
+function padPos(e){ const r = $('padw').getBoundingClientRect(); S.x = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); S.y = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)); }
+$('padw').addEventListener('pointerdown', e => { e.preventDefault(); try { $('padw').setPointerCapture(e.pointerId); } catch(_){} S.d = true; held = true; holdT = performance.now(); padPos(e); push(true); $('hint').style.display = 'none'; try { navigator.vibrate?.(12); } catch(_){} });
+$('padw').addEventListener('pointermove', e => { if (!held) return; padPos(e); push(); });
+const up = () => { if (!held) return; held = false; S.d = false; push(true); try { navigator.vibrate?.(18); } catch(_){} };
+$('padw').addEventListener('pointerup', up); $('padw').addEventListener('pointercancel', up);
+
+/* ----- envío ----- */
+function push(force){ dirty = true; const now = performance.now(); if (!force && now - lastSend < 33) return; flush(); }
+function flush(){ if (!conn || !conn.open || !ready) return; lastSend = performance.now(); dirty = false;
+  const z = held ? Math.min(1, S.z + Math.min(.4, (performance.now() - holdT) / 1000 * .25)) : S.z;
+  try { conn.send({t: 'u', h: S.h, s: S.s, x: S.x, y: S.y, z, n: S.n, r: S.r, d: S.d}); } catch(_){} }
+setInterval(() => { if (ready && (dirty || held || Date.now() % 3000 < 100)) flush(); }, 60);
+setInterval(() => { if (ready) flush(); }, 3000);
+
+/* ----- dibujo del pad ----- */
+function draw(now){
+  requestAnimationFrame(draw); if (!ready) return;
+  const w = pad.clientWidth, h = pad.clientHeight, t = now / 1000, beat = t * bpm / 60 * RATE[S.r], bp = beat % 1, pul = Math.pow(1 - bp, 2.5);
+  const g0 = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .75); g0.addColorStop(0, VJL.col(S.h, .22 + .25 * pul, 30)); g0.addColorStop(1, '#05050c');
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = g0; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#ffffff12'; c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
+  const px = (S.x + 1) / 2 * w, py = (S.y + 1) / 2 * h, z = held ? Math.min(1, S.z + Math.min(.4, (now - holdT) / 1000 * .25)) : S.z, s = Math.min(w, h) * (.08 + .22 * z) * (held ? 1.25 : 1);
+  c.globalCompositeOperation = 'lighter'; VJL.drawShape(c, S.s, px, py, s, S.n, S.h, t, pul, bp, ph, true);
+  if (held){ c.strokeStyle = VJL.col(S.h, .5); c.lineWidth = 1.5; c.beginPath(); c.arc(px, py, s * 1.2 + pul * 6, 0, 6.2832); c.stroke(); }
+}
+
+/* ----- conexión ----- */
+function cover(txt, again){ $('app').style.display = 'none'; $('idle').style.display = 'none'; $('cover').style.display = 'flex'; $('cp').textContent = txt; const b = $('go'); b.style.display = ''; b.disabled = false; b.textContent = again ? 'VOLVER A ENTRAR' : 'ENTRAR'; }
+function conectar(){
+  if (!ID){ cover('Este link no tiene sala. Escaneá de nuevo el QR de la pantalla.'); return; }
+  $('go').disabled = true; $('cp').textContent = 'Conectando…'; clearTimeout(waitTimer);
+  try { peer && peer.destroy(); } catch(_){}
+  peer = new Peer(undefined, VJL.peerOpts());
+  peer.on('open', () => { conn = peer.connect(ID, {reliable: true}); conn.on('data', onData);
+    conn.on('close', () => { if (ready){ ready = false; cover('Se cortó la conexión.', true); } }); conn.on('error', () => {}); });
+  peer.on('error', e => { if (ready) return; cover(e.type === 'peer-unavailable' ? 'No encuentro la pantalla. Escaneá otra vez el QR (si la recargaron, el QR cambió).' : 'No pude conectar (' + e.type + '). Revisá tu internet.', true); });
+}
+function onData(d){
+  if (!d) return;
+  if (d.t === 'full'){ $('go').style.display = 'none'; $('cp').textContent = 'La pantalla está llena (' + d.max + ' personas). Te sumamos solo apenas se libere un lugar…'; try { conn.close(); } catch(_){} waitTimer = setTimeout(() => { if (!ready) conectar(); }, 4000); }
+  else if (d.t === 'hello'){ ready = true; S.h = d.h; S.s = d.s; S.n = d.n; S.r = d.r; S.z = d.z; bpm = d.bpm || 120; $('hue').value = S.h; $('sz').value = Math.round(S.z * 100); $('nn').value = S.n; $('rr').value = S.r;
+    $('cover').style.display = 'none'; $('app').style.display = 'flex'; sizePad(); paintUI(); push(true); try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch(_){} try { navigator.wakeLock?.request('screen').catch(() => {}); } catch(_){} }
+  else if (d.t === 'bpm'){ bpm = d.bpm; }
+  else if (d.t === 'st'){ $('info').textContent = d.n + ' / ' + d.max + ' manos'; }
+  else if (d.t === 'idle'){ $('idlep').textContent = 'Si no tocás nada, tu lugar se libera en ' + d.left + ' segundos para que entre otra persona.'; $('idle').style.display = 'flex'; }
+  else if (d.t === 'kick'){ ready = false; cover(d.why === 'idle' ? 'Tu lugar se liberó por inactividad para que participe otra persona. ¡Podés volver a entrar!' : 'Liberaron tu lugar para que entre otra persona. ¡Podés volver a entrar!', true); }
+}
+$('go').onclick = conectar;
+$('keep').onclick = () => { $('idle').style.display = 'none'; if (conn && conn.open) conn.send({t: 'keep'}); };
+$('bye').onclick = () => { if (!confirm('¿Dejar tu lugar para que entre otra persona?')) return; try { conn.send({t: 'bye'}); conn.close(); } catch(_){} ready = false; cover('Dejaste tu lugar. ¡Gracias por sumar tu parte!', true); };
+document.addEventListener('gesturestart', e => e.preventDefault());
+requestAnimationFrame(draw);
+window.__celu = {get ready(){ return ready; }, S};
+</script>
+</body>
+</html>

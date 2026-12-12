@@ -1,0 +1,14 @@
+CADÁVER EXQUISITO VISUAL - VJ colaborativo (FATA STUDIO)
+
+SUBIR: carpeta "vj" completa (8 archivos) al repo ar-prueba.
+PANTALLA (proyector/LED): https://elzibe-prog.github.io/ar-prueba/vj/   -> botón ENTRAR (pone pantalla completa)
+Los celulares entran escaneando el QR (celu.html). Hasta 8 a la vez; el resto espera y entra cuando se libera un lugar.
+
+CADA CELU: elige color (barra), forma (Líquido, Polígono, Onda, Mandala, Anillos, Espiral), tamaño, lados/pétalos y latido.
+Dedo en el pad = mueve su forma en la pantalla. Mantener apretado = crece. Soltar = onda expansiva.
+ENTRE TODOS: hilos que unen a las manos, puentes de luz cuando dos formas se acercan, flor de la vida con el color promedio, calidoscopio.
+Sin nadie conectado la pantalla muestra una animación de demo.
+
+OPERADOR (tecla H = panel): pulso (bpm), calidoscopio 1-12, espejo, hilos, paleta (libre/fuego/hielo/neón), geometría sagrada (G),
+flash (⚡), congelar (espacio), estela, líquido, limpiar, + celu de prueba, liberar lugares (✕), pantalla completa (F).
+Ajustes de base en config.js (bpm, maxCelus, inactivoSeg, simetria).

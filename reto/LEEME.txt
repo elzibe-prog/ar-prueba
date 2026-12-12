@@ -2,5 +2,6 @@ RUN & BIKE CHALLENGE · demo interactiva (FATA x Open Sports)
 URL: https://elzibe-prog.github.io/ar-prueba/reto/index.html
 Desafíos: HIGH KNEES (30 en 20 s, mano izquierda) · JUMPING JACKS (30 en 30 s, mano derecha)
 Editar textos, colores, metas y premio en config.js. Cambiar "secret" por una clave propia.
+Pantalla completa: doble clic o tecla F (se pide después del permiso de cámara).
 Teclado (sin cámara): P = hay alguien · 1 / 2 = elegir desafío · Espacio = sumar repetición.
 Subir al repo: reemplazar todo el contenido de la carpeta reto/ (incluye logo-*.jpg).

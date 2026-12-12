@@ -168,8 +168,16 @@ addEventListener('keydown', e => { const now = performance.now();
   else if (e.key === '2'){ if (state === 'invite') elegir(K.desafios.derecha, now); }
   else if (e.code === 'Space'){ e.preventDefault(); if (state === 'play') sumarRep(now); }
 });
-$('go').onclick = async () => { try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch(e){}
-  ac = new (window.AudioContext || window.webkitAudioContext)(); $('ini').style.display = 'none'; vids.forEach(v => v.load()); if (vids.length) playVid(); await iniciarCamara(); };
+const pantallaCompleta = () => { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); } catch(e){} };
+addEventListener('dblclick', pantallaCompleta); addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') pantallaCompleta(); });
+$('go').onclick = async () => {
+  /* 1) primero la cámara, SIN pantalla completa: así el aviso de permiso se ve */
+  ac = new (window.AudioContext || window.webkitAudioContext)(); vids.forEach(v => v.load()); if (vids.length) playVid();
+  const b = $('go'); b.disabled = true; b.textContent = 'Permitir cámara…'; $('ini').querySelector('small').innerHTML = '<b style="font-size:18px">Aceptá el permiso de cámara que aparece arriba en el navegador.</b><br>Solo se usa para detectar tu movimiento; no se guarda ni se envía nada.';
+  await iniciarCamara();
+  /* 2) recién con la cámara resuelta, pantalla completa y se oculta la portada */
+  $('ini').style.display = 'none'; try { await document.documentElement.requestFullscreen(); } catch(e){}
+};
 requestAnimationFrame(loop);
 window.__reto = {get state(){ return state; }, setPresent(v){ fakePresent = v; demo = true; }, key(k){ dispatchEvent(Object.assign(new Event('keydown'), {key:k, code:k, preventDefault(){}})); }, get count(){ return count; }};
 </script>

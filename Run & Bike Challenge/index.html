@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run & Bike Challenge</title>
+<meta name="claude:search" content="Presentación web animada de una propuesta de activación de marca: una estación con pantalla grande y cámara de movimiento propone dos desafíos físicos, High Knees y Jumping Jacks, con cronómetro, contador y recompensa por código QR. Se recorre con flechas, botones o deslizando, con transiciones de barrido rojo y amarillo. Estilo deportivo en rojo, amarillo y verde lima. También se la puede llamar pitch deck o propuesta creativa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: deporte en rojo y amarillo (plantilla de Open Sport) con verde lima de FATA como acento. Una diapositiva por vez; barrido de color entre diapositivas; cintas onduladas que fluyen en los bordes. */
+:root{--red:#ee1a26;--red2:#b0121b;--deep:#6d0a12;--yel:#fbbf07;--org:#ff7a00;--char:#170f0f;--panel:#220f12;--gre:#63ff78;--ink:#fff;--mute:#f5c9cc;--line:rgba(255,255,255,.2);--fd:'Barlow Condensed','Arial Narrow',sans-serif;--fb:'Barlow',system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font-family:var(--fb);font-size:clamp(15px,1.2vw,18px);line-height:1.5;overflow:hidden}
+h1,h2,h3{font-family:var(--fd);font-style:italic;font-weight:800;text-transform:uppercase;margin:0;line-height:.98;text-wrap:balance}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#deck{position:fixed;inset:0;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;padding:clamp(66px,8vw,96px) clamp(26px,8.5vw,130px) 96px;overflow-y:auto;align-content:center;gap:clamp(18px,3vw,44px);min-width:0}
+.slide.on{display:grid}
+.slide::before{content:"";position:fixed;inset:0;z-index:-1;background:
+ url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22600%22 viewBox=%220 0 130 600%22%3E%3Cpath d=%22M27,0 C67,100 -13,200 27,300 C67,400 -13,500 27,600%22 fill=%22none%22 stroke=%22%23fbbf07%22 stroke-width=%2215%22/%3E%3Cpath d=%22M47,0 C87,100 7,200 47,300 C87,400 7,500 47,600%22 fill=%22none%22 stroke=%22%23ff9a00%22 stroke-width=%2215%22/%3E%3Cpath d=%22M67,0 C107,100 27,200 67,300 C107,400 27,500 67,600%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%2215%22/%3E%3Cpath d=%22M87,0 C127,100 47,200 87,300 C127,400 47,500 87,600%22 fill=%22none%22 stroke=%22%23c9141c%22 stroke-width=%2215%22/%3E%3C/svg%3E") left -34px top 0/130px 640px repeat-y,
+ url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22600%22 viewBox=%220 0 130 600%22%3E%3Cg transform=%22translate%28120,0%29 scale%28-1,1%29%22%3E%3Cpath d=%22M27,0 C67,100 -13,200 27,300 C67,400 -13,500 27,600%22 fill=%22none%22 stroke=%22%23fbbf07%22 stroke-width=%2215%22/%3E%3Cpath d=%22M47,0 C87,100 7,200 47,300 C87,400 7,500 47,600%22 fill=%22none%22 stroke=%22%23ff9a00%22 stroke-width=%2215%22/%3E%3Cpath d=%22M67,0 C107,100 27,200 67,300 C107,400 27,500 67,600%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%2215%22/%3E%3Cpath d=%22M87,0 C127,100 47,200 87,300 C127,400 47,500 87,600%22 fill=%22none%22 stroke=%22%23c9141c%22 stroke-width=%2215%22/%3E%3C/g%3E%3C/svg%3E") right -34px top 0/130px 640px repeat-y,
+ linear-gradient(115deg,var(--deep),var(--red2) 42%,var(--red));animation:flow 26s linear infinite}
+.slide.dk::before{background:
+ url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22600%22 viewBox=%220 0 130 600%22%3E%3Cpath d=%22M27,0 C67,100 -13,200 27,300 C67,400 -13,500 27,600%22 fill=%22none%22 stroke=%22%23fbbf07%22 stroke-width=%2215%22/%3E%3Cpath d=%22M47,0 C87,100 7,200 47,300 C87,400 7,500 47,600%22 fill=%22none%22 stroke=%22%23ff9a00%22 stroke-width=%2215%22/%3E%3Cpath d=%22M67,0 C107,100 27,200 67,300 C107,400 27,500 67,600%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%2215%22/%3E%3Cpath d=%22M87,0 C127,100 47,200 87,300 C127,400 47,500 87,600%22 fill=%22none%22 stroke=%22%23c9141c%22 stroke-width=%2215%22/%3E%3C/svg%3E") left -34px top 0/130px 640px repeat-y,
+ url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22130%22 height=%22600%22 viewBox=%220 0 130 600%22%3E%3Cg transform=%22translate%28120,0%29 scale%28-1,1%29%22%3E%3Cpath d=%22M27,0 C67,100 -13,200 27,300 C67,400 -13,500 27,600%22 fill=%22none%22 stroke=%22%23fbbf07%22 stroke-width=%2215%22/%3E%3Cpath d=%22M47,0 C87,100 7,200 47,300 C87,400 7,500 47,600%22 fill=%22none%22 stroke=%22%23ff9a00%22 stroke-width=%2215%22/%3E%3Cpath d=%22M67,0 C107,100 27,200 67,300 C107,400 27,500 67,600%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%2215%22/%3E%3Cpath d=%22M87,0 C127,100 47,200 87,300 C127,400 47,500 87,600%22 fill=%22none%22 stroke=%22%23c9141c%22 stroke-width=%2215%22/%3E%3C/g%3E%3C/svg%3E") right -34px top 0/130px 640px repeat-y,
+ linear-gradient(112deg,var(--char) 0 56%,var(--red2) 56.2%,var(--red))}
+@keyframes flow{to{background-position:left -34px top 640px,right -34px top -640px,0 0}}
+@media (max-width:760px){.slide::before{background-size:70px 345px,70px 345px,auto;background-position:left -22px top 0,right -22px top 0,0 0}.slide.dk::before{background-size:70px 345px,70px 345px,auto}}
+.on [data-a]{animation:rise .7s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0)*90ms + 120ms)}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+.cols{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.num{font-family:var(--fd);font-style:italic;font-weight:800;font-size:clamp(1rem,1.6vw,1.4rem);color:var(--yel);letter-spacing:.06em}
+.slide h2{font-size:clamp(2rem,4.6vw,4rem)}
+.slide h2 em{font-style:inherit;color:var(--yel)}
+.slide h2::after{content:"";display:block;height:5px;width:84px;background:var(--yel);margin-top:14px;transform-origin:left}
+.on h2::after{animation:bar .8s cubic-bezier(.2,.7,.2,1) .35s backwards}
+@keyframes bar{from{transform:scaleX(0)}}
+.txt{display:grid;gap:12px;max-width:36em;color:#fff}
+.txt p{color:#fff}
+.mute{color:var(--mute)}
+.stack-y{display:grid;gap:16px;align-content:center;min-width:0}
+.card{background:rgba(23,15,15,.78);border:1px dashed rgba(255,255,255,.34);border-radius:10px;padding:14px 16px}
+.pill{display:inline-block;background:var(--yel);color:#1b0b0b;font-family:var(--fd);font-style:italic;font-weight:800;text-transform:uppercase;padding:4px 14px;border-radius:4px;letter-spacing:.03em}
+.note{font-size:.9rem;color:var(--mute);border-left:3px solid var(--yel);padding-left:12px}
+.frame{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.35);background:#000}
+.frame img{display:block;width:100%;height:auto}
+.cap{font-size:.78rem;color:var(--mute);margin-top:8px;letter-spacing:.03em}
+/* cabecera y navegación */
+#hd{position:fixed;top:14px;left:18px;right:18px;z-index:5;display:flex;justify-content:space-between;align-items:center;pointer-events:none;transition:opacity .3s}
+#hd img{height:38px;width:38px;border-radius:6px;display:block;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#hd .l{display:flex;gap:8px}
+body.cover #hd{opacity:0}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:14px;padding:14px clamp(14px,4vw,40px);background:linear-gradient(transparent,rgba(23,15,15,.92) 60%)}
+#bar button{font:inherit;font-family:var(--fd);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(23,15,15,.85);border:1px solid var(--line);border-radius:6px;padding:8px 16px;cursor:pointer}
+#bar button:hover:not(:disabled){background:var(--yel);color:#1b0b0b;border-color:var(--yel)}
+#bar button:disabled{opacity:.35;cursor:default}
+#bar button:focus-visible,.tabs button:focus-visible,.steps button:focus-visible{outline:2px solid var(--gre);outline-offset:2px}
+#dots{display:flex;gap:7px;flex:1;justify-content:center;flex-wrap:wrap}
+#dots button{width:11px;height:11px;padding:0;border-radius:3px;border:1px solid #fff;background:transparent;transform:skewX(-14deg)}
+#dots button[aria-current="true"]{background:var(--yel);border-color:var(--yel);width:26px}
+#cnt{font-family:var(--fd);font-weight:700;font-size:.95rem;color:var(--mute);min-width:54px;text-align:right;letter-spacing:.06em}
+#prog{position:fixed;top:0;left:0;height:4px;background:var(--yel);z-index:8;transition:width .6s ease}
+#wipe{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+#wipe i{position:absolute;inset:0 -8% 0 -8%;transform:translateX(calc(var(--dir,1)*-112%)) skewX(-10deg)}
+#wipe i:nth-child(1){background:var(--yel)} #wipe i:nth-child(2){background:var(--red2)} #wipe i:nth-child(3){background:var(--char)}
+#wipe.run i{animation:wipe .85s cubic-bezier(.7,0,.3,1) both}
+#wipe.run i:nth-child(2){animation-delay:.06s} #wipe.run i:nth-child(3){animation-delay:.12s}
+@keyframes wipe{0%{transform:translateX(calc(var(--dir,1)*-112%)) skewX(-10deg)}45%,55%{transform:translateX(0) skewX(-10deg)}100%{transform:translateX(calc(var(--dir,1)*112%)) skewX(-10deg)}}
+</style>
+
+<div id="prog" style="width:10%"></div>
+<div id="hd"><div class="l"><img src="img/logo-open.jpg" alt="Open Sports"><img src="img/logo-runbike.jpg" alt="Run & Bike"></div><img src="img/logo-fata.jpg" alt="FATA"></div>
+<div id="wipe" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main id="deck">
+
+<!-- 1 PORTADA -->
+<section class="slide cols" id="s1" aria-label="Portada">
+  <style>
+  #s1 .logos{display:flex;gap:12px;align-items:center}
+  #s1 .logos img{height:clamp(44px,6vw,70px);width:auto;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+  #s1 h1{font-size:clamp(2.8rem,7.4vw,6.4rem);text-shadow:0 4px 0 rgba(0,0,0,.18)}
+  #s1 h1 b{color:var(--yel);font-weight:800;display:block}
+  #s1 .hero{position:relative;min-height:clamp(260px,62vh,620px);clip-path:polygon(16% 0,100% 0,100% 100%,0 100%);border-radius:6px}
+  #s1 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 30%}
+  .on#s1 .hero{animation:hero 1.1s cubic-bezier(.2,.7,.2,1) backwards .2s}
+  .on#s1 .hero img{animation:kb 16s ease-in-out infinite alternate}
+  @keyframes hero{from{clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%)}}
+  @keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.09) translate(-1.5%,1%)}}
+  #s1 .tag{font-family:var(--fd);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(.85rem,1.3vw,1.1rem)}
+  </style>
+  <div class="stack-y">
+    <div class="logos" data-a style="--i:0"><img src="img/logo-open.jpg" alt="Open Sports"><img src="img/logo-runbike.jpg" alt="Run & Bike"></div>
+    <p class="tag" data-a style="--i:1">Open Sport</p>
+    <h1 data-a style="--i:2">Run &amp; Bike <b>Challenge</b></h1>
+    <p data-a style="--i:3"><span class="pill" style="font-size:clamp(1.3rem,2.4vw,2rem)">10 k · 10 días</span></p>
+    <p class="txt" data-a style="--i:4;font-size:1.15em">Una experiencia interactiva para poner a prueba tu energía.</p>
+    <p class="mute" data-a style="--i:5">Propuesta creativa y de activación de marca<br>FATA · Estudio creativo de experiencias interactivas</p>
+  </div>
+  <div class="hero" data-a style="--i:2"><img src="img/cover.jpg" alt="Corredor sonriendo en la costanera de Mar del Plata al atardecer, con remera verde Run & Bike Challenge y FATA"></div>
+</section>
+
+<!-- 2 UNA EXPERIENCIA PARA ACTIVAR LA PREVIA -->
+<section class="slide cols dk" id="s2" aria-label="Una experiencia para activar la previa">
+  <style>
+  #s2 .big{font-family:var(--fd);font-style:italic;font-weight:800;font-size:clamp(3rem,8vw,6.6rem);color:var(--gre);line-height:.9}
+  #s2 .kv{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  #s2 .kv span{border:1px dashed rgba(255,255,255,.4);padding:6px 14px;border-radius:6px;font-family:var(--fd);font-weight:700;font-size:1.2rem;letter-spacing:.03em;text-transform:uppercase}
+  #s2 .crop{aspect-ratio:900/285}
+  #s2 .crop img{width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">01</p>
+    <h2 data-a style="--i:1">Una experiencia para <em>activar la previa</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">Pocas ciudades tienen el privilegio de recorrer su costa de punta a punta. En Mar del Plata, el movimiento forma parte del paisaje.</p>
+      <p data-a style="--i:3">RUN &amp; BIKE es el punto de encuentro ideal y los días previos a una maratón son una oportunidad para conectar con una comunidad que comparte una misma pasión: el movimiento, el deporte y la superación personal.</p>
+    </div>
+  </div>
+  <div class="stack-y" data-a style="--i:3">
+    <p class="num">Datos clave del evento</p>
+    <p class="big">16.01.27</p>
+    <div class="kv"><span>10K Open Sports Verano</span><span>Mar del Plata</span><span>10k · 5k</span></div>
+    <div class="frame crop" style="margin-top:6px"><img src="img/evento.jpg" alt="Banner de 10K Open Sports Verano, Mar del Plata, 16.01.2027, 10k y 5k"></div>
+  </div>
+</section>
+
+<!-- 3 EL DESAFÍO -->
+<section class="slide cols" id="s3" aria-label="El desafío">
+  <style>
+  #s3 .ch{display:grid;gap:10px;margin:2px 0}
+  #s3 .ch div{background:rgba(23,15,15,.78);border-left:5px solid var(--yel);border-radius:6px;padding:10px 14px}
+  #s3 .ch b{font-family:var(--fd);font-style:italic;font-size:1.35rem;text-transform:uppercase;color:var(--yel)}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .tabs button{font:inherit;font-family:var(--fd);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:rgba(23,15,15,.8);border:1px solid var(--line);padding:7px 16px;border-radius:5px;cursor:pointer}
+  .tabs button.on{color:#1b0b0b;background:var(--yel);border-color:var(--yel)}
+  #stage{display:block;width:min(100%,calc((100vh - 330px)*16/9));min-width:min(100%,420px);max-width:1000px;aspect-ratio:16/9;background:#120a0a;border:1px solid var(--line);border-radius:10px}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">02</p>
+    <h2 data-a style="--i:1">El <em>desafío</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">Una estación interactiva equipada con una pantalla de gran formato y una cámara de detección de movimiento invita a los participantes a ponerse a prueba.</p>
+      <p data-a style="--i:3">Cada persona podrá elegir entre dos desafíos físicos:</p>
+    </div>
+    <div class="ch txt" data-a style="--i:4">
+      <div><b>High Knees</b><br>Elevación alternada de rodillas. Desafío 30 en 20 segundos.</div>
+      <div><b>Jumping Jacks</b><br>Saltos con apertura y cierre de piernas y brazos.</div>
+    </div>
+    <div class="txt">
+      <p data-a style="--i:5">La pantalla acompaña la actividad en tiempo real, mostrando instrucciones, cronómetro, contador de repeticiones y mensajes que estimulan al participante durante el desafío.</p>
+      <p data-a style="--i:6">Al alcanzar el objetivo establecido, la experiencia se completa con una felicitación y el desbloqueo de una recompensa digital.</p>
+    </div>
+  </div>
+  <div data-a style="--i:3;min-width:0">
+    <div class="tabs" role="tablist" aria-label="Elegí un desafío">
+      <button role="tab" class="on" data-ex="knees" aria-selected="true">High Knees</button>
+      <button role="tab" data-ex="jacks" aria-selected="false">Jumping Jacks</button>
+    </div>
+    <canvas id="stage" role="img" aria-label="Animación de una figura de líneas haciendo el ejercicio frente a una pantalla que muestra el contador de repeticiones, el cronómetro y mensajes de ánimo"></canvas>
+    <p class="cap" id="exnote"></p>
+    <p class="cap">Animación ilustrativa: en la activación real las repeticiones las detecta la cámara.</p>
+  </div>
+</section>
+
+<!-- 4 CÓMO PARTICIPÁS -->
+<section class="slide dk" id="s4" aria-label="Cómo participás" style="align-content:center">
+  <style>
+  #s4 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;position:relative}
+  #s4 .steps::before{content:"";position:absolute;left:4%;right:4%;top:27px;height:3px;background:rgba(255,255,255,.28)}
+  #s4 .steps::after{content:"";position:absolute;left:4%;top:27px;height:3px;background:var(--yel);width:calc(92% * var(--p,0));transition:width .6s ease}
+  #s4 .steps button{all:unset;box-sizing:border-box;display:grid;gap:8px;justify-items:center;text-align:center;cursor:pointer;position:relative;z-index:1;padding:0 4px;opacity:.6;transition:opacity .3s,transform .3s;width:100%}
+  #s4 .steps .dot{width:56px;height:56px;border-radius:50%;background:var(--char);border:3px solid rgba(255,255,255,.7);display:grid;place-items:center;color:var(--yel);transition:background .3s,border-color .3s,color .3s,transform .3s}
+  #s4 .steps svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #s4 .steps b{font-family:var(--fd);font-style:italic;font-weight:800;text-transform:uppercase;font-size:clamp(1.05rem,1.7vw,1.5rem);color:var(--yel)}
+  #s4 .steps span.d{font-size:.88rem;color:#fff}
+  #s4 .steps li.done button{opacity:.9}
+  #s4 .steps li.act button{opacity:1;transform:translateY(-4px)}
+  #s4 .steps li.act .dot{background:var(--yel);border-color:var(--yel);color:#1b0b0b;transform:scale(1.12);box-shadow:0 0 0 8px rgba(251,191,7,.2)}
+  #s4 .steps li.done .dot{border-color:var(--yel)}
+  @media (max-width:860px){#s4 .steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}#s4 .steps::before,#s4 .steps::after{display:none}}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">03</p>
+    <h2 data-a style="--i:1">¿Cómo <em>participás?</em></h2>
+  </div>
+  <ol class="steps" id="steps">
+    <li data-a style="--i:2"><button data-n="0"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-11a6 6 0 1 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg></span><b>1 · Acercate</b><span class="d">Descubrí la estación RUN &amp; BIKE CHALLENGE.</span></button></li>
+    <li data-a style="--i:3"><button data-n="1"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg></span><b>2 · Elegí</b><span class="d">Seleccioná el ejercicio que querés realizar.</span></button></li>
+    <li data-a style="--i:4"><button data-n="2"><span class="dot"><svg viewBox="0 0 24 24"><path d="M13 2L5 13h6l-1 9 8-11h-6z"/></svg></span><b>3 · Activá</b><span class="d">Seguí las instrucciones y completá el desafío.</span></button></li>
+    <li data-a style="--i:5"><button data-n="3"><span class="dot"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v4"/></svg></span><b>4 · Superate</b><span class="d">Alcanzá el objetivo antes de que termine el tiempo.</span></button></li>
+    <li data-a style="--i:6"><button data-n="4"><span class="dot"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM21 14v3M17 21h4"/></svg></span><b>5 · Desbloqueá</b><span class="d">Obtené tu código QR personalizado.</span></button></li>
+    <li data-a style="--i:7"><button data-n="5"><span class="dot"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18.5h2"/></svg></span><b>6 · Escaneá</b><span class="d">Accedé desde tu teléfono a la propuesta de recompensa.</span></button></li>
+  </ol>
+</section>
+
+<!-- 5 UNA ESTACIÓN QUE INVITA A PARTICIPAR -->
+<section class="slide cols" id="s5" aria-label="Una estación que invita a participar">
+  <style>
+  #s5{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  @media (max-width:860px){#s5{grid-template-columns:minmax(0,1fr)}}
+  #s5 .frame img{animation:none}
+  .on#s5 .frame img{animation:kb2 20s ease-in-out infinite alternate}
+  @keyframes kb2{from{transform:scale(1)}to{transform:scale(1.045)}}
+  .hs{position:absolute;transform:translate(-50%,-50%);z-index:2;display:flex;align-items:center;gap:8px;pointer-events:none}
+  .hs i{width:16px;height:16px;border-radius:50%;background:var(--yel);border:2px solid #fff;position:relative;flex:none}
+  .hs i::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--yel);animation:ping 2s ease-out infinite}
+  .hs:nth-of-type(2) i::after{animation-delay:.6s}.hs:nth-of-type(3) i::after{animation-delay:1.2s}
+  @keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+  .hs span{background:rgba(23,15,15,.9);border:1px solid var(--yel);color:#fff;font-family:var(--fd);font-weight:700;text-transform:uppercase;letter-spacing:.05em;font-size:clamp(.7rem,1vw,.9rem);padding:3px 9px;border-radius:4px;white-space:nowrap}
+  </style>
+  <div data-a style="--i:2">
+    <div class="frame">
+      <img src="img/estacion.jpg" alt="Referencia de la estación: puesta en escena con pantalla vertical, gráfica roja y amarilla y piso demarcado, con una persona haciendo rodillas al pecho">
+      <div class="hs" style="left:43%;top:30%"><i></i><span>Pantalla</span></div>
+      <div class="hs" style="left:60%;top:84%"><i></i><span>Área de juego</span></div>
+      <div class="hs" style="left:22%;top:46%"><i></i><span>Gráfica del evento</span></div>
+    </div>
+    <p class="cap">Imagen de referencia estética de la puesta en escena.</p>
+  </div>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">04</p>
+    <h2 data-a style="--i:1">Una estación que <em>invita a participar</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">La experiencia se desarrolla en una puesta en escena diseñada para captar la atención e integrarse al entorno de RUN &amp; BIKE.</p>
+      <p data-a style="--i:3">La pantalla permanece activa en modo exhibición, reproduciendo contenidos audiovisuales y mensajes de Open Sport. Cuando una persona se acerca y ocupa el área de juego, la estación da paso a la experiencia interactiva.</p>
+      <p data-a style="--i:4">La interfaz gráfica, las instrucciones y los estímulos visuales acompañan cada etapa para que la participación sea intuitiva, ágil y entretenida.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 RECOMPENSA DIGITAL -->
+<section class="slide cols dk" id="s6" aria-label="Recompensa digital">
+  <style>
+  #s6 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:4px 0}
+  #s6 .opts div{display:flex;gap:10px;align-items:center;background:rgba(23,15,15,.8);border:1px dashed rgba(255,255,255,.34);border-radius:8px;padding:10px 12px;font-weight:500}
+  #s6 .opts svg{width:26px;height:26px;flex:none;stroke:var(--yel);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .phone{position:relative;width:min(270px,64vw);aspect-ratio:9/17;margin:0 auto;border:5px solid #fff;border-radius:30px;background:linear-gradient(160deg,var(--red2),var(--deep));padding:20px 16px;display:grid;grid-template-rows:auto 1fr auto;gap:10px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .phone::before{content:"";position:absolute;top:8px;left:50%;width:56px;height:6px;border-radius:3px;background:rgba(255,255,255,.55);transform:translateX(-50%)}
+  .phone h3{font-size:1.2rem;text-align:center;margin-top:8px;color:var(--yel)}
+  .qrbox{position:relative;align-self:center;background:#fff;border-radius:10px;padding:10px;overflow:hidden}
+  .qrbox svg{display:block;width:100%;height:auto}
+  .qrbox::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--gre);box-shadow:0 0 14px 3px var(--gre);animation:qscan 2.4s ease-in-out infinite alternate}
+  @keyframes qscan{from{top:4%}to{top:94%}}
+  .phone p{text-align:center;font-family:var(--fd);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.95rem}
+  .badge2{position:absolute;right:-6%;top:12%;background:var(--gre);color:#06220d;font-family:var(--fd);font-style:italic;font-weight:800;text-transform:uppercase;padding:6px 12px;border-radius:5px;transform:rotate(6deg);animation:bob 3s ease-in-out infinite;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  @keyframes bob{50%{transform:rotate(6deg) translateY(-8px)}}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">05</p>
+    <h2 data-a style="--i:1">Recompensa <em>digital</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">Al completar el desafío, cada participante obtiene un código QR individual que permite acceder desde su teléfono a una instancia digital de recompensa y registro de datos personales.</p>
+      <p data-a style="--i:3">La dinámica podrá integrarse con:</p>
+    </div>
+    <div class="opts" data-a style="--i:4">
+      <div><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/></svg>Cupones de descuento</div>
+      <div><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 21h8M10 17h4"/></svg>Participación en sorteos</div>
+      <div><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Beneficios especiales</div>
+      <div><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>Premios vinculados a la marca</div>
+    </div>
+    <p class="note" data-a style="--i:5">La modalidad definitiva de recompensa queda pendiente de definición junto a Open Sport.</p>
+    <p class="txt" data-a style="--i:6"><span>El sistema podrá contemplar códigos individuales de uso único y validación centralizada, de acuerdo con la modalidad de beneficio que se establezca.</span></p>
+  </div>
+  <div data-a style="--i:3;position:relative">
+    <div class="phone"><h3>Run &amp; Bike Challenge</h3><div class="qrbox"><svg id="qrsvg" viewBox="0 0 25 25" shape-rendering="crispEdges" aria-label="Código QR de ejemplo"></svg></div><p>Tu código QR personalizado</p></div>
+    <div class="badge2">¡Desbloqueado!</div>
+  </div>
+</section>
+
+<!-- 7 PRODUCCIÓN Y OPERACIÓN INTEGRAL -->
+<section class="slide" id="s7" aria-label="Producción y operación integral" style="align-content:center">
+  <style>
+  #s7 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+  #s7 .g div{background:rgba(23,15,15,.82);border:1px dashed rgba(255,255,255,.34);border-radius:10px;padding:14px 16px;display:grid;gap:8px;align-content:start;transition:transform .25s,border-color .25s}
+  #s7 .g div:hover{transform:translateY(-4px);border-color:var(--yel)}
+  #s7 .g svg{width:30px;height:30px;stroke:var(--yel);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">06</p>
+    <h2 data-a style="--i:1">Producción y operación integral <em>— FATA</em></h2>
+    <p class="txt" data-a style="--i:2">FATA estará a cargo de la implementación y operación de la experiencia, contemplando:</p>
+  </div>
+  <div class="g">
+    <div data-a style="--i:3"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Conceptualización y diseño de la activación.</div>
+    <div data-a style="--i:4"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Desarrollo de la experiencia interactiva y su interfaz gráfica.</div>
+    <div data-a style="--i:5"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="1.5"/><path d="M10 19h4"/></svg>Provisión de pantalla y equipamiento tecnológico.</div>
+    <div data-a style="--i:6"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Integración de cámara y sistema de detección de movimiento.</div>
+    <div data-a style="--i:7"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/></svg>Diseño de la puesta en escena y ambientación de la estación.</div>
+    <div data-a style="--i:8"><svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.2 5L3 18l3 3 6.5-6.3a4 4 0 0 0 5-5.2l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>Montaje, configuración y pruebas técnicas.</div>
+    <div data-a style="--i:9"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>Operación y asistencia durante la activación.</div>
+    <div data-a style="--i:10"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>Registro audiovisual de momentos seleccionados para generar contenido destinado a las redes sociales de Open Sport.</div>
+  </div>
+</section>
+
+<!-- 8 REQUERIMIENTOS DEL ESPACIO -->
+<section class="slide cols dk" id="s8" aria-label="Requerimientos del espacio">
+  <style>
+  #s8 .li{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  #s8 .li li{position:relative;padding-left:24px}
+  #s8 .li li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:10px;background:var(--yel);transform:skewX(-14deg)}
+  #s8 svg.plan{width:100%;height:auto;background:#120a0a;border:1px solid var(--line);border-radius:10px}
+  .plan text{font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .plan .dim{stroke:var(--yel);stroke-width:2;fill:none;stroke-dasharray:400}
+  .on .plan .dim{animation:draw 1.4s ease .7s backwards}
+  @keyframes draw{from{stroke-dashoffset:400}}
+  .plan .pulse{transform-origin:300px 230px;animation:pp 2.2s ease-out infinite}
+  @keyframes pp{from{transform:scale(.7);opacity:.9}to{transform:scale(2.6);opacity:0}}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">07</p>
+    <h2 data-a style="--i:1">Requerimientos <em>del espacio</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">Para garantizar una experiencia cómoda y una correcta detección de movimientos, se deberá disponer de un área despejada frente a la pantalla.</p>
+      <p data-a style="--i:3">Como referencia inicial, se considera:</p>
+    </div>
+    <ul class="li txt" data-a style="--i:4">
+      <li>Una distancia aproximada de 1,5 a 2 metros entre el participante y la cámara.</li>
+      <li>Al menos 1 metro libre detrás del participante.</li>
+      <li>Superficie estable, segura y sin obstáculos.</li>
+      <li>Acceso a alimentación eléctrica.</li>
+      <li>Conectividad a internet estable para las funciones que la requieran.</li>
+    </ul>
+    <p class="note" data-a style="--i:5">Las dimensiones y condiciones definitivas se validarán durante la planificación técnica y el relevamiento del espacio.</p>
+  </div>
+  <div data-a style="--i:3">
+    <svg class="plan" viewBox="0 -12 600 432" role="img" aria-label="Vista desde arriba: pantalla con cámara, participante a 1,5 a 2 metros y al menos 1 metro libre detrás">
+      <defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v10" stroke="rgba(251,191,7,.35)" stroke-width="2"/></pattern></defs>
+      <path d="M300 46 L190 340 L410 340 Z" fill="rgba(238,26,38,.14)"/>
+      <rect x="190" y="14" width="220" height="18" rx="3" fill="none" stroke="#fff" stroke-width="2"/>
+      <circle cx="300" cy="46" r="7" fill="#fbbf07"/><text x="318" y="52" fill="#fff" font-size="15">Cámara</text><text x="300" y="10" fill="#f5c9cc" font-size="14" text-anchor="middle">Pantalla</text>
+      <rect x="210" y="244" width="180" height="106" fill="url(#hatch)" stroke="rgba(251,191,7,.6)" stroke-dasharray="6 5"/>
+      <circle class="pulse" cx="300" cy="230" r="14" fill="none" stroke="#63ff78" stroke-width="2"/>
+      <circle cx="300" cy="230" r="14" fill="#63ff78"/><text x="326" y="236" fill="#fff" font-size="15">Participante</text>
+      <path class="dim" d="M430 46H448M430 230H448M439 46V230M432 56l7-10 7 10M432 220l7 10 7-10"/>
+      <text x="458" y="132" fill="#fbbf07" font-size="20">1,5 – 2 m</text>
+      <path class="dim" d="M430 244H448M430 350H448M439 244V350M432 254l7-10 7 10M432 340l7 10 7-10"/>
+      <text x="458" y="302" fill="#fbbf07" font-size="20">≥ 1 m libre</text>
+      <text x="300" y="396" fill="#f5c9cc" font-size="14" text-anchor="middle">Vista desde arriba · medidas de referencia</text>
+    </svg>
+  </div>
+</section>
+
+<!-- 9 CONTENIDO Y AMPLIFICACIÓN -->
+<section class="slide cols" id="s9" aria-label="Contenido y amplificación">
+  <style>
+  #s9 .duo{background:linear-gradient(135deg,#ffd23f,#ff7a00 70%,#ee1a26)}
+  #s9 .duo img{mix-blend-mode:multiply;filter:grayscale(1) contrast(1.2) brightness(1.5)}
+  #s9 .quote{font-family:var(--fd);font-style:italic;font-weight:800;text-transform:uppercase;font-size:clamp(1.3rem,2.4vw,2rem);line-height:1.05;border-left:6px solid var(--yel);padding-left:14px;color:#fff}
+  #s9 .quote b{color:var(--yel);font-weight:800}
+  </style>
+  <div class="stack-y">
+    <p class="num" data-a style="--i:0">08</p>
+    <h2 data-a style="--i:1">Contenido y <em>amplificación</em></h2>
+    <div class="txt">
+      <p data-a style="--i:2">La activación también es una oportunidad para generar contenido.</p>
+      <p data-a style="--i:3">FATA realizará registros fotográficos y audiovisuales de momentos seleccionados de la experiencia, con el objetivo de producir piezas que Open Sport pueda compartir en sus canales digitales.</p>
+    </div>
+    <p class="quote" data-a style="--i:4">De esta manera, la acción no termina cuando finaliza el desafío: también se transforma en <b>contenido, conversación y visibilidad</b> para la marca.</p>
+  </div>
+  <div data-a style="--i:2"><div class="frame duo"><img src="img/p-7.jpg" alt="Figura de líneas celebrando junto a la pantalla, rodeada de íconos de foto, video, mensajes y me gusta"></div></div>
+</section>
+
+<!-- 10 CIERRE -->
+<section class="slide cols dk" id="s10" aria-label="Cierre">
+  <style>
+  #s10 h2{font-size:clamp(3rem,8vw,7rem)} #s10 h2::after{display:none}
+  #s10 .lg{display:flex;gap:12px}
+  #s10 .lg img{height:clamp(52px,7vw,84px);width:auto;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+  #s10 .ct{display:grid;gap:4px;font-family:var(--fd);font-weight:700;font-size:clamp(1.15rem,2vw,1.6rem);letter-spacing:.04em}
+  #s10 .ct a{color:var(--gre);text-decoration:none} #s10 .ct a:hover{text-decoration:underline}
+  </style>
+  <div class="stack-y">
+    <div class="lg" data-a style="--i:0"><img src="img/logo-fata.jpg" alt="FATA"><img src="img/logo-open.jpg" alt="Open Sports"><img src="img/logo-runbike.jpg" alt="Run & Bike"></div>
+    <h2 data-a style="--i:1">Vivir es <em>jugar.</em></h2>
+    <div class="ct" data-a style="--i:2"><span>hola@somosfata.com</span><a href="https://somosfata.com" target="_blank" rel="noopener">somosfata.com</a><span>@somosfata</span></div>
+  </div>
+  <div class="stack-y">
+    <div class="card" data-a style="--i:3"><p style="font-family:var(--fd);font-style:italic;font-weight:800;font-size:1.7rem;text-transform:uppercase;line-height:1">Gustavo Zibecchi</p><p class="num" style="margin-top:2px">Dir. Creativo</p></div>
+    <div class="txt">
+      <p data-a style="--i:4;font-size:1.15em"><b>Creatividad, tecnología y experiencias que conectan marcas y personas.</b></p>
+      <p data-a style="--i:5">Imaginamos, diseñamos y producimos experiencias para hacer posible lo inesperado.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<nav id="bar" aria-label="Navegación de la presentación">
+  <button id="prev" aria-label="Diapositiva anterior">← Anterior</button>
+  <div id="dots"></div>
+  <span id="cnt">01 / 10</span>
+  <button id="next" aria-label="Diapositiva siguiente">Siguiente →</button>
+</nav>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const slides=$$('.slide'),N=slides.length,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,wipe=$('#wipe');
+let cur=-1,busy=false;
+const dots=$('#dots');
+slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Ir a la diapositiva '+(i+1));b.onclick=()=>go(i);dots.appendChild(b)});
+function go(n,dir){
+  n=Math.max(0,Math.min(N-1,n));if(n===cur||busy)return;
+  dir=dir||(n>cur?1:-1);document.documentElement.style.setProperty('--dir',dir);
+  const swap=()=>{
+    if(slides[cur])slides[cur].classList.remove('on');
+    slides[n].classList.add('on');slides[n].scrollTop=0;cur=n;busy=false;
+    $$('#dots button').forEach((b,i)=>b.setAttribute('aria-current',i===n?'true':'false'));
+    $('#cnt').textContent=String(n+1).padStart(2,'0')+' / '+N;
+    $('#prog').style.width=((n+1)/N*100)+'%';
+    $('#prev').disabled=n===0;$('#next').disabled=n===N-1;
+    document.body.classList.toggle('cover',n===0||n===N-1);
+    try{location.hash='paso-'+(n+1)}catch(e){}
+    document.dispatchEvent(new CustomEvent('slide',{detail:n}));
+  };
+  if(cur<0||reduce){swap();return}
+  busy=true;wipe.classList.remove('run');void wipe.offsetWidth;wipe.classList.add('run');setTimeout(swap,470);
+}
+$('#prev').onclick=()=>go(cur-1,-1);$('#next').onclick=()=>go(cur+1,1);
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('button')&&(e.key===' '||e.key==='Enter'))return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1,1)}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1,-1)}
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(N-1);
+});
+let sx=0;addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>70)go(cur+(d<0?1:-1),d<0?1:-1)},{passive:true});
+addEventListener('hashchange',()=>{const k=/^#paso-(\d+)$/.exec(location.hash||'');if(k)go(+k[1]-1)});
+
+/* QR de ejemplo (diapositiva 6) */
+(function(){const n=25,svg=$('#qrsvg');let h='';
+  const fin=(r,c)=>`<rect x="${c}" y="${r}" width="7" height="7" fill="#000"/><rect x="${c+1}" y="${r+1}" width="5" height="5" fill="#fff"/><rect x="${c+2}" y="${r+2}" width="3" height="3" fill="#000"/>`;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){if((r<8&&c<8)||(r<8&&c>16)||(r>16&&c<8))continue;if((r*31+c*17+r*c*7+r*r)%5<2)h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#000"/>`}
+  svg.innerHTML=h+fin(0,0)+fin(0,18)+fin(18,0);})();
+
+/* pasos (diapositiva 4) */
+const stepLis=$$('#steps li');let sIdx=0,sTimer=null;
+function showStep(i){sIdx=i;stepLis.forEach((l,k)=>{l.classList.toggle('act',k===i);l.classList.toggle('done',k<i)});$('#steps').style.setProperty('--p',i/(stepLis.length-1))}
+function stepLoop(){clearInterval(sTimer);if(reduce)return;sTimer=setInterval(()=>showStep((sIdx+1)%stepLis.length),2300)}
+stepLis.forEach((l,i)=>l.querySelector('button').onclick=()=>{showStep(i);stepLoop()});
+document.addEventListener('slide',e=>{if(e.detail===3){showStep(0);stepLoop()}else clearInterval(sTimer)});
+
+/* demo animada (diapositiva 3) */
+const cv=$('#stage'),g=cv.getContext('2d');
+const R=Math.PI/180,sin=Math.sin,cos=Math.cos,PI=Math.PI;
+const C={ink:'#ffffff',mute:'#f5c9cc',red:'#ee1a26',yel:'#fbbf07',org:'#ff7a00',gre:'#63ff78'};
+let W=0,H=0,ox=0,gy=0,u=1,running=false,raf=0;
+function fit(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;if(!W)return;cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);u=H*.0092;ox=W*.3;gy=H*.9;if(reduce)frame(performance.now())}
+new ResizeObserver(fit).observe(cv);
+const T=(x,y)=>({x:ox+x*u,y:gy-y*u});
+function pKnees(t,P){
+  const Ls=[0,1].map(i=>{const p=((t/P)+i*.5)%1;return p<.5?Math.pow(sin(PI*p/.5),.8):0});
+  const hip=[0,44],sh=[1,70],head=[2,79.5],bones=[[hip,sh]],dots=[hip,sh],kn=[];
+  for(let i=0;i<2;i++){
+    const a=Ls[i]*95*R,k=[hip[0]+22*sin(a),hip[1]-22*cos(a)],ph=-.15*a,an=[k[0]+22*sin(ph),k[1]-22*cos(ph)],toe=[an[0]+6,an[1]-.5];
+    kn.push(k);bones.push([hip,k,i],[k,an,i],[an,toe,i]);dots.push(k,an);
+    const aa=(Ls[1-i]-Ls[i])*55*R,el=[sh[0]+13*sin(aa),sh[1]-13*cos(aa)],ha=[el[0]+12*sin(aa+80*R),el[1]-12*cos(aa+80*R)];
+    bones.push([sh,el,i],[el,ha,i]);dots.push(el,ha);
+  }
+  const im=Ls[0]>=Ls[1]?0:1,arcs=[];
+  if(Ls[im]>.12)arcs.push({c:hip,a:[hip[0],hip[1]-10],b:kn[im],r:11,label:Math.round(Ls[im]*95)+'°'});
+  return{bones,dots,head,arcs,guide:[hip,[hip[0]+30,hip[1]],'90°']};
+}
+function pJacks(t,P){
+  const s=(1-cos(2*PI*t/P))/2,sp=s*24*R,a=s*165*R,hy=44*cos(sp),shy=hy+26,bones=[[[-3,hy],[3,hy]],[[0,hy],[0,shy]],[[-3,shy-1],[3,shy-1]]],dots=[[0,hy],[0,shy]],arcs=[];
+  for(const sg of[-1,1]){
+    const an=[sg*(3+44*sin(sp)),0],hp=[sg*3,hy],toe=[an[0]+sg*5,0],shd=[sg*3,shy-1],ha=[shd[0]+sg*25*sin(a),shd[1]-25*cos(a)],el=[(shd[0]+ha[0])/2,(shd[1]+ha[1])/2];
+    bones.push([hp,an],[an,toe],[shd,el],[el,ha]);dots.push(an,el,ha);
+    if(sg===1&&s>.1)arcs.push({c:shd,a:[shd[0],shd[1]-11],b:ha,r:12,label:Math.round(s*165)+'°'});
+  }
+  return{bones,dots,head:[0,shy+9],arcs};
+}
+const EX={
+  knees:{name:'HIGH KNEES',meta:30,tiempo:20,speed:1,P:1.2,pose:pKnees,cnt:t=>Math.max(0,Math.floor(t/1.2-.135)+1)+Math.max(0,Math.floor(t/1.2+.365)),note:'High Knees: desafío de 30 en 20 segundos, a tiempo real.'},
+  jacks:{name:'JUMPING JACKS',meta:20,tiempo:30,speed:1.5,P:1.2,pose:pJacks,cnt:t=>Math.max(0,Math.floor(t/1.2+.1024)),note:'Jumping Jacks: objetivo y tiempo a definir. En esta demo: 20 en 30 segundos, acelerado ×1,5.'}
+};
+let ex='knees',phase='count',t0=performance.now(),winSim=0,winLeft=0,lastCount=0,flash=0;
+function setEx(k){ex=k;phase='count';t0=performance.now();lastCount=0;flash=0;$$('.tabs button').forEach(b=>{const on=b.dataset.ex===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});$('#exnote').textContent=EX[k].note;if(reduce)frame(performance.now())}
+$$('.tabs button').forEach(b=>b.onclick=()=>setEx(b.dataset.ex));
+function seg(a,b,col,w,al){g.globalAlpha=al;g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
+function drawPose(P,col,al,w,main){
+  g.lineCap='round';g.lineJoin='round';
+  if(main){g.shadowColor=col;g.shadowBlur=u*2}
+  for(const b of P.bones){const A=T(b[0][0],b[0][1]),B=T(b[1][0],b[1][1]);seg(A,B,col,w*(b[2]===1?.75:1),al*(b[2]===1?.55:1))}
+  const h=T(P.head[0],P.head[1]);g.globalAlpha=al;g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.arc(h.x,h.y,5*u,0,2*PI);g.stroke();
+  g.shadowBlur=0;
+  if(main){g.globalAlpha=1;for(const d of P.dots){const p=T(d[0],d[1]);g.fillStyle=C.yel;g.beginPath();g.arc(p.x,p.y,u*.95,0,2*PI);g.fill()}}
+  g.globalAlpha=1;
+}
+function drawArc(a){
+  const c=T(a.c[0],a.c[1]),A=T(a.a[0],a.a[1]),B=T(a.b[0],a.b[1]);
+  const a1=Math.atan2(A.y-c.y,A.x-c.x),a2=Math.atan2(B.y-c.y,B.x-c.x);let d=a2-a1;while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;
+  g.strokeStyle=C.yel;g.lineWidth=Math.max(1.5,u*.45);g.shadowColor=C.yel;g.shadowBlur=u*1.5;g.beginPath();g.arc(c.x,c.y,a.r*u,a1,a1+d,d<0);g.stroke();g.shadowBlur=0;
+  const m=a1+d/2,lx=c.x+Math.cos(m)*(a.r+7)*u,ly=c.y+Math.sin(m)*(a.r+7)*u;
+  g.fillStyle=C.yel;g.font=`700 ${Math.max(11,u*3.4)}px 'Barlow Condensed',sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(a.label,lx,ly);
+}
+function floor(){
+  g.strokeStyle='rgba(238,26,38,.16)';g.lineWidth=1;
+  for(let x=0;x<W;x+=W/16){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+  for(let y=0;y<H;y+=H/10){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  g.strokeStyle='#fbbf07';for(let i=1;i<=4;i++){g.globalAlpha=.6/i;g.beginPath();g.ellipse(ox,gy,i*13*u,i*4.2*u,0,0,2*PI);g.stroke()}g.globalAlpha=1;
+  g.strokeStyle='#5a2a2a';g.beginPath();g.moveTo(0,gy);g.lineTo(W,gy);g.stroke();
+}
+function rr(x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
+function qr(x,y,s){
+  const n=21,c=s/n;g.fillStyle='#fff';g.fillRect(x-c,y-c,s+2*c,s+2*c);
+  const fin=(r0,k0)=>{g.fillStyle='#000';g.fillRect(x+k0*c,y+r0*c,7*c,7*c);g.fillStyle='#fff';g.fillRect(x+(k0+1)*c,y+(r0+1)*c,5*c,5*c);g.fillStyle='#000';g.fillRect(x+(k0+2)*c,y+(r0+2)*c,3*c,3*c)};
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++){if((r<8&&k<8)||(r<8&&k>12)||(r>12&&k<8))continue;if((r*31+k*17+r*k*7)%5<2){g.fillStyle='#000';g.fillRect(x+k*c,y+r*c,c,c)}}
+  fin(0,0);fin(0,14);fin(14,0);
+}
+function totem(E,count,left,ph,fl){
+  const x=W*.66,y=H*.07,w=W*.28,h=H*.86,fs=W/100;
+  const gr=g.createLinearGradient(x,y,x+w,y+h);gr.addColorStop(0,'#d3141f');gr.addColorStop(1,'#7c0b13');
+  g.strokeStyle=C.ink;g.lineWidth=2;g.fillStyle=gr;rr(x,y,w,h,fs*.9);g.fill();g.stroke();
+  g.strokeStyle=C.yel;g.lineWidth=1.2;rr(x+fs*.9,y+fs*.9,w-fs*1.8,h-fs*1.8,fs*.5);g.stroke();
+  g.textAlign='center';g.textBaseline='middle';const cx=x+w/2;
+  g.fillStyle=C.ink;g.font=`700 ${fs*1.15}px 'Barlow Condensed',sans-serif`;g.fillText('RUN & BIKE CHALLENGE',cx,y+h*.07);
+  g.fillStyle=C.yel;rr(cx-w*.36,y+h*.115,w*.72,h*.07,fs*.4);g.fill();g.fillStyle='#1b0b0b';g.font=`800 ${fs*1.6}px 'Barlow Condensed',sans-serif`;g.fillText(E.name,cx,y+h*.15);
+  if(ph==='win'){
+    g.fillStyle=C.yel;g.font=`800 italic ${fs*3.2}px 'Barlow Condensed',sans-serif`;g.fillText('¡LOGRADO!',cx,y+h*.27);
+    const s=Math.min(w*.5,h*.36);qr(cx-s/2,y+h*.35,s);
+    g.fillStyle=C.ink;g.font=`700 ${fs*1.7}px 'Barlow Condensed',sans-serif`;g.fillText('ESCANEÁ TU CÓDIGO QR',cx,y+h*.84);
+    return;
+  }
+  const sc=1+fl*.18;g.save();g.translate(cx,y+h*.42);g.scale(sc,sc);g.fillStyle=C.ink;g.shadowColor=C.yel;g.shadowBlur=fs*2*(.3+fl);g.font=`800 italic ${fs*11}px 'Barlow Condensed',sans-serif`;g.fillText(String(count),0,0);g.restore();g.shadowBlur=0;
+  g.fillStyle=C.yel;g.font=`700 ${fs*2}px 'Barlow Condensed',sans-serif`;g.fillText('DE '+E.meta,cx,y+h*.6);
+  const bx=x+w*.12,bw=w*.76,by=y+h*.67;g.fillStyle='rgba(0,0,0,.4)';rr(bx,by,bw,fs*1.1,fs*.5);g.fill();g.fillStyle=C.yel;rr(bx,by,Math.max(fs*1.1,bw*Math.min(1,count/E.meta)),fs*1.1,fs*.5);g.fill();
+  const pr=count/E.meta,msg=ph==='count'?'¡PREPARATE!':pr<.34?'¡VAMOS!':pr<.67?'¡ASÍ SE HACE!':'¡YA CASI!';
+  g.fillStyle=C.ink;g.font=`800 italic ${fs*2.1}px 'Barlow Condensed',sans-serif`;g.fillText(msg,cx,y+h*.76);
+  const tl=Math.max(0,left),mm=Math.floor(tl/60),ss=Math.ceil(tl%60);
+  g.fillStyle=tl<5?C.yel:C.ink;g.font=`700 ${fs*2.6}px 'Barlow Condensed',sans-serif`;g.fillText('0'+mm+':'+String(ss===60?59:ss).padStart(2,'0'),cx,y+h*.87);
+}
+function frame(now){
+  if(running&&!reduce)raf=requestAnimationFrame(frame);
+  if(!W)return;const E=EX[ex];let sim=0,count=0,left=E.tiempo,el=(now-t0)/1000;
+  if(reduce){phase='play';sim=E.P*3.25;count=Math.min(E.meta,E.cnt(sim));left=E.tiempo-sim}
+  else if(phase==='count'){if(el>2.4){phase='play';t0=now;el=0}}
+  if(!reduce&&phase==='play'){sim=el*E.speed;count=Math.min(E.meta,E.cnt(sim));left=E.tiempo-sim;if(count>=E.meta){phase='win';t0=now;winSim=sim;winLeft=Math.max(0,left)}}
+  else if(!reduce&&phase==='win'){sim=winSim+el*E.speed;count=E.meta;left=winLeft;if(el>3.8){phase='count';t0=now;lastCount=0}}
+  if(count!==lastCount){if(count>lastCount)flash=1;lastCount=count}flash*=.9;
+  g.clearRect(0,0,W,H);floor();
+  const P=E.pose(sim,E.P);
+  drawPose(E.pose(Math.max(0,sim-E.P*.09),E.P),C.org,.4,Math.max(2,u*.9),false);
+  if(P.guide){const a=T(P.guide[0][0],P.guide[0][1]),b=T(P.guide[1][0],P.guide[1][1]);g.setLineDash([6,5]);g.strokeStyle='rgba(251,191,7,.6)';g.lineWidth=1.2;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.setLineDash([]);g.fillStyle='rgba(251,191,7,.9)';g.font=`700 ${Math.max(11,u*3)}px 'Barlow Condensed',sans-serif`;g.textAlign='left';g.textBaseline='bottom';g.fillText('META '+P.guide[2],b.x+6,b.y-2)}
+  drawPose(P,C.ink,1,Math.max(2,u*.8),true);
+  for(const a of P.arcs)drawArc(a);
+  totem(E,count,left,phase,flash);
+  if(phase==='count'){const n=3-Math.floor(el),f=el%1;g.textAlign='center';g.textBaseline='middle';g.globalAlpha=1-f*.5;g.fillStyle=n>0?C.ink:C.yel;g.font=`800 italic ${u*(n>0?30:20)*(1+f*.15)}px 'Barlow Condensed',sans-serif`;g.fillText(n>0?String(n):'¡YA!',W*.3,H*.42);g.globalAlpha=1}
+}
+function runDemo(on){running=on;cancelAnimationFrame(raf);if(on){t0=performance.now();phase='count';fit();$('#exnote').textContent=EX[ex].note;if(reduce)frame(performance.now());else raf=requestAnimationFrame(frame)}}
+document.addEventListener('slide',e=>runDemo(e.detail===2));
+$('#exnote').textContent=EX[ex].note;
+
+let start=0;const m=/^#paso-(\d+)$/.exec(location.hash||'');if(m)start=Math.min(N,Math.max(1,+m[1]))-1;
+go(start,1);
+})();
+</script>
+</body>
+</html>

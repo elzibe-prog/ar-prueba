@@ -39,5 +39,14 @@
         for (let i = 0; i < 2; i++){ const h = lm[23 + i], k = lm[25 + i]; if (!vis(h) || !vis(k)) continue; seen++;
           if (!up[i] && k.y < h.y + .3 * T){ up[i] = true; count++; rep = true; } else if (up[i] && k.y > h.y + .65 * T) up[i] = false; }
         return {ok:seen > 0, count, rep}; }}; };
+  L.makeJacks = () => { let open = false, count = 0;
+    return {get count(){ return count; }, reset(){ open = false; count = 0; },
+      update(lm){ const need = [11, 12, 15, 16, 27, 28]; if (!need.every(i => vis(lm[i], .4))) return {ok:false, count};
+        const sw = Math.max(.05, Math.abs(lm[11].x - lm[12].x)), span = Math.abs(lm[27].x - lm[28].x) / sw, sy = (lm[11].y + lm[12].y) / 2;
+        const armsUp = lm[15].y < sy && lm[16].y < sy, armsDown = lm[15].y > sy && lm[16].y > sy;
+        let rep = false;
+        if (!open && armsUp && span > 1.5){ open = true; count++; rep = true; }
+        else if (open && armsDown && span < 1.1) open = false;
+        return {ok:true, count, rep, span}; }}; };
   if (typeof module !== 'undefined') module.exports = L; else root.RETO = L;
 })(typeof window !== 'undefined' ? window : globalThis);

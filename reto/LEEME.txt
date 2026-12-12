@@ -1,6 +1,6 @@
-RETO - prototipo de desafio deportivo frente a pantalla
-Subir la carpeta "reto" al repo ar-prueba. Abrir: https://elzibe-prog.github.io/ar-prueba/reto/index.html
-- config.js: marca, color, premio, tope diario, videos del loop, desafios (meta/tiempo).
-- canje.html: pagina para caja (valida y marca el cupon como usado, solo en ese dispositivo).
-- cupon.html: lo que ve el cliente al escanear el QR.
-Modo prueba sin camara: P = hay alguien, 1/2 = elegir desafio, Espacio = repeticion.
+RUN & BIKE CHALLENGE · demo interactiva (FATA x Open Sports)
+URL: https://elzibe-prog.github.io/ar-prueba/reto/index.html
+Desafíos: HIGH KNEES (30 en 20 s, mano izquierda) · JUMPING JACKS (30 en 30 s, mano derecha)
+Editar textos, colores, metas y premio en config.js. Cambiar "secret" por una clave propia.
+Teclado (sin cámara): P = hay alguien · 1 / 2 = elegir desafío · Espacio = sumar repetición.
+Subir al repo: reemplazar todo el contenido de la carpeta reto/ (incluye logo-*.jpg).

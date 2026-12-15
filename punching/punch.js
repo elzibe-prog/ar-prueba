@@ -47,7 +47,7 @@
        - el tope (tabla) es una elipse: al tocarla rebota con restitución e (los "raps")
        - acoplamiento giroscópico: un golpe algo desviado hace orbitar la bolsa (elipse/círculo como las reales)
        - el aire frena más lo rápido (arrastre cuadrático); la vuelta al reposo es pendular, no lineal */
-    const zp = .42, xp = .5, g = 4.5, cl = .12, cq = .25, e = .9, gyro = .9;
+    const zp = .3, xp = .4, g = 3.5, cl = .15, cq = .03, e = .55, gyro = .9;
     const B = {z: 0, vz: 0, sx: 0, vsx: 0, spin: 0, vspin: 0, squash: 0, level: 'real', zp, xp};
     B.setLevel = l => { B.level = DIF[l] ? l : 'real'; };
     B.update = dt => {
@@ -64,7 +64,8 @@
           const r = 1 / Math.sqrt(q); B.z *= r; B.sx *= r;
           let nz = B.z / (zp * zp), nx = B.sx / (xp * xp); const nl = Math.hypot(nz, nx) || 1; nz /= nl; nx /= nl;
           const vn = B.vz * nz + B.vsx * nx;
-          if (vn > 0) {
+          if (vn > 0 && vn < 1.0) { B.vz -= vn * nz; B.vsx -= vn * nx; }   // contacto blando: ya no rebota (como la real tras el 3er golpe)
+          else if (vn > 0) {
             B.vz -= (1 + e) * vn * nz; B.vsx -= (1 + e) * vn * nx; B.squash = Math.min(1, B.squash + vn * .3);
             B.vspin += (Math.random() - .5) * vn * 2;            // el rebote le da un poco de giro
             ev.push({type: 'rap', side: nz > 0 ? 'back' : 'front', v: vn, nz, nx});
@@ -78,9 +79,9 @@
     };
     /* ox, oy: distancia del puño al centro de la bolsa en radios (1 = borde) */
     B.tryHit = (strength, ox, oy) => {
-      const D = DIF[B.level], d = Math.hypot(ox, oy), resting = Math.hypot(B.vz, B.vsx) < .5 && Math.hypot(B.z, B.sx) < .25, f = resting ? 1 : clamp(-B.z / zp, -1, 1), timing = clamp((f - D.win) / (1 - D.win || 1), 0, 1);
+      const D = DIF[B.level], d = Math.hypot(ox, oy), resting = Math.hypot(B.vz, B.vsx) < .5 && Math.hypot(B.z, B.sx) < .25, f = resting ? 1 : clamp(-B.z / zp + .45, 0, 1), timing = clamp((f - D.win) / (1 - D.win || 1), 0, 1);
       if (d > D.rad) return {hit: false, why: 'aire', d, f};
-      if (f < D.win) return {hit: false, why: 'temprano', d, f};
+      if (f < D.win || (!resting && B.vz > .3)) return {hit: false, why: 'temprano', d, f};
       const pos = clamp(1 - d / D.rad, 0, 1), q = clamp(.6 * pos + .4 * timing, 0, 1);
       // colisión: el golpe empuja al fondo; si la bolsa venía hacia el puño pierde parte de su velocidad (inelástico)
       const lev = clamp(.75 + .25 * (oy + 1), .6, 1.15);               // pegar más abajo da más palanca

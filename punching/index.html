@@ -80,7 +80,7 @@ function videoRect(){ if (!camOK || vid.readyState < 2) return {dx: 0, dy: 0, dw
 function toScreen(x, y){ const r = videoRect(); return {x: r.dx + (1 - x) * r.dw, y: r.dy + y * r.dh}; }   // espejo
 
 /* ===== bolsa: geometría en pantalla ===== */
-function bagGeo(){ const R = Math.min(W, H) * .16, anchorY = H * .27, s = 1 + (-bag.z) * .14; return {R, s, anchorY, cx: W / 2 + bag.sx * R * 2.2, cy: anchorY + R * 1.75 + (bag.z > 0 ? -bag.z * R * .12 : 0), rr: R * s}; }
+function bagGeo(){ const R = Math.min(W, H) * .16, anchorY = H * .27, zf = bag.z / bag.zp, s = 1 - zf * .2; return {R, s, anchorY, cx: W / 2 + bag.sx * R * 3, cy: anchorY + R * 1.75 - Math.abs(zf) * R * .22, rr: R * s}; }
 
 /* ===== juego ===== */
 const presente = now => demo ? mouse.on : !!poseLM && now - lastSeen < 800;
@@ -101,7 +101,7 @@ function punch(x, y, str, hand){
     if (score.combo > 0 && score.combo % 5 === 0) pop(g.cx, g.cy - g.rr * 1.4, 'COMBO x' + score.combo, '#ff4d9d', 1.2); }
   else { sndMiss(); pop(x, y - 20, res.why === 'temprano' ? 'MUY TEMPRANO' : 'AL AIRE', '#ff6b6b', .8); }
 }
-function ghostPunch(now){ /* en atracción, la bolsa se mueve sola para llamar la atención */ if (now - ghostT > 1900){ ghostT = now; bag.z = -.55; const g = bagGeo(); bag.tryHit(.7, (Math.random() - .5) * .6, (Math.random() - .5) * .6); sndHit(.7, .6); } }
+function ghostPunch(now){ /* en atracción, la bolsa se mueve sola para llamar la atención */ if (now - ghostT > 1900){ ghostT = now; bag.z = -.2; const g = bagGeo(); bag.tryHit(.7, (Math.random() - .5) * .6, (Math.random() - .5) * .6); sndHit(.7, .6); } }
 
 /* ===== operador ===== */
 function ops(on){ $('ops').style.display = on ? 'flex' : 'none'; }
@@ -152,7 +152,7 @@ function drawBag(now){
   const hl = ctx.createLinearGradient(-R, -R, R * .2, R * .2); hl.addColorStop(0, 'rgba(255,255,255,.28)'); hl.addColorStop(.4, 'rgba(255,255,255,0)'); bagPath(R); ctx.fillStyle = hl; ctx.fill();
   ctx.restore();
   // zona de golpe: aro que indica cuándo la bolsa está lista
-  if (state === 'play' || state === 'attract'){ const D = DIF[C.dificultad], f = -bag.z / bag.zp, ready = f >= D.win || (Math.abs(bag.vz) < .5 && Math.abs(bag.z) < .25); ctx.strokeStyle = ready ? 'rgba(100,255,120,.85)' : 'rgba(255,255,255,.18)'; ctx.lineWidth = ready ? 4 : 2; ctx.setLineDash(ready ? [] : [8, 10]); ctx.beginPath(); ctx.arc(g.cx + sh, g.cy, g.rr * D.rad, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
+  if (state === 'play' || state === 'attract'){ const D = DIF[C.dificultad], f = Math.max(0, Math.min(1, -bag.z / bag.zp + .45)), ready = (f >= D.win && bag.vz <= .3) || (Math.hypot(bag.vz, bag.vsx) < .5 && Math.hypot(bag.z, bag.sx) < .25); ctx.strokeStyle = ready ? 'rgba(100,255,120,.85)' : 'rgba(255,255,255,.18)'; ctx.lineWidth = ready ? 4 : 2; ctx.setLineDash(ready ? [] : [8, 10]); ctx.beginPath(); ctx.arc(g.cx + sh, g.cy, g.rr * D.rad, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
 }
 function drawFists(now){
   const col = ['#2de2e6', '#ff4d9d'];

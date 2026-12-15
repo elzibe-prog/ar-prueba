@@ -24,7 +24,7 @@
 <body>
 <canvas id="c"></canvas>
 <video class="cam" id="v" playsinline muted></video>
-<div id="inicio"><h1 id="ini-t"></h1><p id="ini-s"></p><button id="btn">ENTRAR · PANTALLA COMPLETA</button><p style="font-size:12px;opacity:.45">Operador: Enter = empezar · M = modo · ↑/↓ = tiempo o meta · D = dificultad · F = pantalla completa · R = borrar ranking</p></div>
+<div id="inicio"><h1 id="ini-t"></h1><p id="ini-s"></p><button id="btn">ACTIVAR CÁMARA Y ENTRAR</button><p style="font-size:12px;opacity:.45">Operador: Enter = empezar · M = modo · ↑/↓ = tiempo o meta · D = dificultad · F = pantalla completa · R = borrar ranking</p></div>
 <div id="ops">
   <button id="bModo"></button><button id="bM"> − </button><span class="v" id="bV"></span><button id="bP"> + </button><button id="bDif"></button><button id="bGo" class="on">▶ EMPEZAR</button><button id="bFs">⛶</button>
 </div>
@@ -116,7 +116,12 @@ addEventListener('keydown', e => { const k = e.key;
   else if (k === 'd' || k === 'D') cycleDif(); else if (k === 'f' || k === 'F') goFs(); else if (k === 'r' || k === 'R'){ if (confirm('¿Borrar el ranking de este modo?')){ saveRank([]); labels(); } } });
 addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (demo){ trails[0].push({x: e.clientX, y: e.clientY}); if (trails[0].length > 9) trails[0].shift(); } });
 addEventListener('pointerdown', e => { if (e.target.closest('button') || !demo) return; ensureAudio(); mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true; if (state === 'play') punch(e.clientX, e.clientY, .75, 'R'); else if (state === 'attract' || state === 'result') startCount(performance.now()); });
-$('btn').onclick = async () => { $('inicio').remove(); ensureAudio(); labels(); ops(true); goFs(); await iniciarCamara(); };
+$('btn').onclick = async () => {
+  ensureAudio(); $('btn').disabled = true; $('btn').textContent = 'Aceptá el permiso de la cámara…';
+  await iniciarCamara();                       // primero la cámara (el permiso se acepta con la ventana normal)
+  $('inicio').remove(); labels(); ops(true);
+  $('st').textContent += ' · F = pantalla completa';
+};
 
 /* ===== dibujo ===== */
 const font = (px, w = 800) => `${w} ${Math.round(px)}px system-ui, sans-serif`;

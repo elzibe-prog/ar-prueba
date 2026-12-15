@@ -42,29 +42,55 @@
 
   /* ---------- bolsa (pera loca virtual) ---------- */
   function makeBag(o = {}) {
-    const zp = .55, k = 3.2, c = .4, e = .82, kx = 16, cx = 1.5;
-    const B = {z: 0, vz: 0, sx: 0, vsx: 0, level: 'real'};
+    /* Pera loca como péndulo 2D sobre rótula (swivel): z = adelante/atrás, x = lateral.
+       - gravedad no lineal (sin) + amortiguación por aire + fricción de rótula
+       - el tope (tabla) es una elipse: al tocarla rebota con restitución e (los "raps")
+       - acoplamiento giroscópico: un golpe algo desviado hace orbitar la bolsa (elipse/círculo como las reales)
+       - el aire frena más lo rápido (arrastre cuadrático); la vuelta al reposo es pendular, no lineal */
+    const zp = .42, xp = .5, g = 4.5, cl = .12, cq = .25, e = .9, gyro = .9;
+    const B = {z: 0, vz: 0, sx: 0, vsx: 0, spin: 0, vspin: 0, squash: 0, level: 'real', zp, xp};
     B.setLevel = l => { B.level = DIF[l] ? l : 'real'; };
     B.update = dt => {
-      const ev = []; const n = 4, h = dt / n;
+      const ev = [], n = 6, h = dt / n;
       for (let i = 0; i < n; i++) {
-        B.vz += (-k * B.z - c * B.vz) * h; B.z += B.vz * h;
-        if (B.z > zp) { B.z = zp; if (B.vz > 0) { ev.push({type: 'rap', side: 'back', v: B.vz}); B.vz = -B.vz * e; } }
-        else if (B.z < -zp) { B.z = -zp; if (B.vz < 0) { ev.push({type: 'rap', side: 'front', v: -B.vz}); B.vz = -B.vz * e; } }
-        B.vsx += (-kx * B.sx - cx * B.vsx) * h; B.sx += B.vsx * h;
+        const sp = Math.hypot(B.vz, B.vsx);
+        // gravedad pendular (sin) + arrastre lineal y cuadrático
+        const az = -g * Math.sin(B.z * 2.2) / 2.2 - (cl + cq * sp) * B.vz - gyro * B.vsx * .35;
+        const ax = -g * 1.1 * Math.sin(B.sx * 2.2) / 2.2 - (cl + cq * sp) * B.vsx + gyro * B.vz * .35;
+        B.vz += az * h; B.vsx += ax * h; B.z += B.vz * h; B.sx += B.vsx * h;
+        // tope elíptico (tabla)
+        const q = (B.z / zp) ** 2 + (B.sx / xp) ** 2;
+        if (q > 1) {
+          const r = 1 / Math.sqrt(q); B.z *= r; B.sx *= r;
+          let nz = B.z / (zp * zp), nx = B.sx / (xp * xp); const nl = Math.hypot(nz, nx) || 1; nz /= nl; nx /= nl;
+          const vn = B.vz * nz + B.vsx * nx;
+          if (vn > 0) {
+            B.vz -= (1 + e) * vn * nz; B.vsx -= (1 + e) * vn * nx; B.squash = Math.min(1, B.squash + vn * .3);
+            B.vspin += (Math.random() - .5) * vn * 2;            // el rebote le da un poco de giro
+            ev.push({type: 'rap', side: nz > 0 ? 'back' : 'front', v: vn, nz, nx});
+          }
+        }
+        // giro propio de la bolsa (se frena por fricción)
+        B.spin += B.vspin * h; B.vspin -= B.vspin * 1.2 * h;
+        B.squash = Math.max(0, B.squash - h * 9);
       }
       return ev;
     };
     /* ox, oy: distancia del puño al centro de la bolsa en radios (1 = borde) */
     B.tryHit = (strength, ox, oy) => {
-      const D = DIF[B.level], d = Math.hypot(ox, oy), resting = Math.abs(B.vz) < .5 && Math.abs(B.z) < .25, f = resting ? 1 : -B.z / zp, timing = clamp((f - D.win) / (1 - D.win || 1), 0, 1);
+      const D = DIF[B.level], d = Math.hypot(ox, oy), resting = Math.hypot(B.vz, B.vsx) < .5 && Math.hypot(B.z, B.sx) < .25, f = resting ? 1 : clamp(-B.z / zp, -1, 1), timing = clamp((f - D.win) / (1 - D.win || 1), 0, 1);
       if (d > D.rad) return {hit: false, why: 'aire', d, f};
       if (f < D.win) return {hit: false, why: 'temprano', d, f};
       const pos = clamp(1 - d / D.rad, 0, 1), q = clamp(.6 * pos + .4 * timing, 0, 1);
-      B.vz = Math.max(B.vz, 0) * .3 + 2.6 + 3.4 * strength; B.vsx += -ox * 2.2 * strength;
+      // colisión: el golpe empuja al fondo; si la bolsa venía hacia el puño pierde parte de su velocidad (inelástico)
+      const lev = clamp(.75 + .25 * (oy + 1), .6, 1.15);               // pegar más abajo da más palanca
+      const J = (2.6 + 3.4 * strength) * lev;
+      B.vz = Math.max(B.vz, 0) * .25 + J;
+      B.vsx += -ox * 2.4 * strength + B.vsx * -.3;
+      B.vspin += -ox * 5 * strength; B.squash = Math.min(1, .5 + strength * .5);
       return {hit: true, q, pos, timing, d, f, label: q >= .75 ? 'PERFECTO' : q >= .45 ? 'BIEN' : 'RASPÓN'};
     };
-    B.zp = zp; B.reset = () => { B.z = B.vz = B.sx = B.vsx = 0; };
+    B.reset = () => { B.z = B.vz = B.sx = B.vsx = B.spin = B.vspin = B.squash = 0; };
     return B;
   }
 

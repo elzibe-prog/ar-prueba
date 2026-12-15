@@ -1,0 +1,22 @@
+PUNCHING FATA - bolsa de punching virtual (pera loca) con detección de cuerpo
+==========================================================================
+Subir la carpeta "punching" al repo (junto a las demás). Link: .../ar-prueba/punching/
+Requiere HTTPS, cámara frontal e internet la primera vez (carga el modelo de MediaPipe).
+
+CÓMO SE JUEGA
+- El jugador se para a 1,5-2,5 m de la cámara (se ve de torso para arriba) y le pega a la bolsa en el aire.
+- Solo cuenta el golpe CERTERO: el puño tiene que llegar a la bolsa (puntería) y la bolsa tiene que estar
+  "lista" (aro verde): como una pera real, rebota contra la tabla y hay que pegarle en el ritmo (timing).
+- Mide golpes lanzados vs certeros -> precisión %, calidad (PERFECTO / BIEN / RASPÓN), combos.
+
+MODOS (elige el operador antes de cada jugador)
+- TIEMPO: cuántos golpes certeros en 20/30/45/60 s.
+- META: llegar a 25/50/100 golpes certeros en el menor tiempo.
+- DIFICULTAD: Fácil / Real / Pro (blanco más chico y ventana de timing más exigente).
+
+TECLAS (o botones abajo)
+Enter empezar | M modo | flechas ↑↓ valor | D dificultad | F pantalla completa | Esc cancelar | R borrar ranking
+Si el jugador se para frente a la cámara, arranca solo (config.js: autoStart).
+
+MODO PRUEBA SIN CÁMARA: abrir con ?demo=1 -> mouse = puño, clic = golpe.
+config.js: modo, tiempos, dificultad, marca.

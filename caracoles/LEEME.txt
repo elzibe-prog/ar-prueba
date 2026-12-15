@@ -1,0 +1,18 @@
+CARRERA DE CARACOLES - FATA
+===========================
+Subir la carpeta "caracoles" al repo ar-prueba. Link: .../ar-prueba/caracoles/
+(Solo necesita internet; los celulares se conectan por QR, sin instalar nada.)
+
+CÓMO FUNCIONA
+- La pantalla (compu/proyector/TV) muestra una vereda de barrio con pistas de tiza y una lechuga en la meta.
+- Cada persona escanea el QR, le pone nombre a su caracol y se suma (hasta 8 pistas).
+- Cuando el operador larga (Enter/Espacio o botón LARGAR): cuenta 3-2-1-¡YA! y cada apretada
+  del botón del celular hace avanzar a su caracol. Gana el primero que llega a la lechuga.
+- Al final: podio con tiempos, apretadas y máximo de apretadas por segundo.
+- Quien llega tarde queda "en espera" y entra en la próxima carrera.
+
+OPERADOR (teclas o botones abajo; la barra se esconde sola mientras corren)
+Enter / Espacio = largar  ·  N = nueva carrera  ·  B = sumar caracol de prueba (bot)  ·  +/- = largo de carrera  ·  F = pantalla completa
+Para mostrar la interacción sin celulares: apretá B varias veces y largá.
+
+AJUSTES (config.js): taps (apretadas para llegar: 90 ≈ 12-25 s), maxTapsSeg (tope anti-trampa), nombres.

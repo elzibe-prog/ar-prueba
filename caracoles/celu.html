@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tu caracol · FATA</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#24231e;color:#fff;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:12px 14px;gap:8px;background:radial-gradient(circle at 50% 30%,#4a4636,#1d1c18 75%)}
+  header{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}
+  header img{width:34px;height:34px;border-radius:6px}
+  header b{font-size:15px;letter-spacing:.06em;flex:1}
+  #nm{font-size:14px;font-weight:800}
+  canvas#sn{width:100%;max-width:520px;height:120px;flex:none}
+  #bar{width:100%;max-width:520px;height:16px;background:#ffffff22;border-radius:10px;overflow:hidden;flex:none;position:relative}
+  #fill{height:100%;width:0;background:linear-gradient(90deg,#64ff78,#e8ff5a);border-radius:10px;transition:width .12s}
+  #lech{position:absolute;right:3px;top:-3px;font-size:20px}
+  #msg{font-size:clamp(15px,4.6vw,22px);font-weight:800;text-align:center;min-height:28px;flex:none}
+  #sub{font-size:13px;opacity:.7;text-align:center;min-height:18px;flex:none}
+  #btnw{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:0}
+  #big{width:min(78vw,52vh);height:min(78vw,52vh);border-radius:50%;border:0;color:#fff;font-size:clamp(26px,9vw,46px);font-weight:900;letter-spacing:.03em;background:radial-gradient(circle at 35% 30%,var(--c1),var(--c2));box-shadow:0 10px 0 var(--c3),0 18px 30px #0008;transition:transform .05s,box-shadow .05s;touch-action:manipulation;position:relative}
+  #big.p{transform:translateY(8px);box-shadow:0 2px 0 var(--c3),0 8px 16px #0008}
+  #big[disabled]{filter:grayscale(.85) brightness(.6);box-shadow:0 6px 0 #222}
+  #cnt{font-size:13px;opacity:.7;flex:none;padding-bottom:4px}
+  .ov{position:fixed;inset:0;z-index:10;background:#1d1c18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+  .ov h2{margin:0;font-size:28px}
+  .ov input{font-size:22px;padding:12px 14px;border-radius:12px;border:2px solid #ffffff55;background:#ffffff18;color:#fff;text-align:center;width:min(86vw,340px)}
+  .ov button{font-size:22px;font-weight:900;border:0;border-radius:14px;padding:14px 30px;background:linear-gradient(90deg,#64ff78,#e8ff5a);color:#142}
+  #res{position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center}
+  #res .m{font-size:80px}
+</style>
+<script src="config.js"></script>
+<script src="snail.js"></script>
+<script src="peerjs.min.js"></script>
+</head>
+<body>
+<div id="app" style="--c1:#9ad65a;--c2:#3f8a2c;--c3:#235a18">
+  <header><img src="fata-logo.png" alt="FATA"><b>CARRERA DE CARACOLES</b><span id="nm"></span></header>
+  <canvas id="sn" width="520" height="240"></canvas>
+  <div id="bar"><div id="fill"></div><span id="lech">🥬</span></div>
+  <div id="msg">Conectando…</div><div id="sub"></div>
+  <div id="btnw"><button id="big" disabled>¡APRETÁ!</button></div>
+  <div id="cnt"></div>
+</div>
+<div class="ov" id="ovname"><img src="fata-logo.png" width="64" height="64" style="border-radius:10px"><h2>🐌 Poné nombre a tu caracol</h2><input id="name" maxlength="14" placeholder="(opcional)" autocomplete="off"><button id="join">¡A LA SALIDA!</button><div style="opacity:.6;font-size:13px">Después apretá el botón lo más rápido que puedas</div></div>
+<div class="ov" id="ovmsg" style="display:none"><h2 id="ovt"></h2><div id="ovs" style="opacity:.8"></div></div>
+<div id="res"><div class="m" id="rm"></div><div id="rt" style="font-size:28px;font-weight:900"></div><div id="rs" style="opacity:.8"></div><div style="opacity:.6;font-size:13px;margin-top:10px">Esperá la próxima carrera en la pantalla</div></div>
+<script>
+const $ = id => document.getElementById(id), ID = new URLSearchParams(location.search).get('id');
+const sn = $('sn'), sc = sn.getContext('2d'), big = $('big');
+let peer = null, conn = null, ready = false, S = {hue: 28, name: '', phase: 'lobby', pos: 0, place: 0, wait: false, taps: 90}, myTaps = 0, shown = 0, spd = 0, ph = Math.random() * 9, lastPos = 0, retry = null, tapsTotal = 90;
+const cover = (t, s) => { $('ovt').textContent = t; $('ovs').textContent = s || ''; $('ovmsg').style.display = 'flex'; };
+function setColors(h){ const a = document.getElementById('app').style; a.setProperty('--c1', `hsl(${h},70%,62%)`); a.setProperty('--c2', `hsl(${h},65%,40%)`); a.setProperty('--c3', `hsl(${h},60%,24%)`); }
+function conectar(name){
+  if (!ID){ cover('Falta el código', 'Escaneá el QR de la pantalla.'); return; }
+  const srv = new URLSearchParams(location.search).get('srv'); const opts = srv ? {host: srv.split(':')[0], port: +srv.split(':')[1], path: '/', secure: false} : undefined;
+  try { peer = new Peer(undefined, opts); } catch(e){ cover('No cargó la conexión', 'Revisá internet y volvé a escanear.'); return; }
+  peer.on('open', () => { conn = peer.connect(ID, {reliable: true, metadata: {name}}); conn.on('data', onData);
+    conn.on('close', () => { if (ready){ ready = false; big.disabled = true; $('msg').textContent = 'Se cortó la conexión…'; retry = setTimeout(() => location.reload(), 2500); } }); conn.on('error', () => {}); });
+  peer.on('error', e => { $('msg').textContent = 'Sin conexión (' + e.type + ')'; if (!ready) retry = setTimeout(() => location.reload(), 4000); });
+}
+function onData(d){
+  if (d.t === 'full'){ cover('La pista está llena 😅', 'Hay ' + d.max + ' caracoles. Probá de nuevo en la próxima carrera.'); try { conn.close(); } catch(_){} }
+  else if (d.t === 'hello'){ ready = true; S.hue = d.hue; S.name = d.name; S.wait = d.wait; tapsTotal = d.taps; setColors(d.hue); $('nm').textContent = d.name; $('nm').style.color = `hsl(${d.hue},85%,75%)`; $('ovname').style.display = 'none'; apply(d.phase); }
+  else if (d.t === 'p'){ S.pos = d.pos; S.place = d.place; S.wait = !!d.wait; $('sub').textContent = d.phase === 'race' && !d.place ? 'Vas ' + d.rank + '° de ' + d.of : ''; apply(d.phase, d); }
+  else if (d.t === 'fin'){ S.place = d.place; finish(d); }
+  else if (d.t === 'kick'){ ready = false; cover(d.why === 'host' ? 'Te sacaron de la pista' : 'Te desconectaron', 'Escaneá de nuevo el QR para volver.'); try { conn.close(); } catch(_){} }
+}
+let lastPhase = '';
+function apply(ph2, d){
+  if (!ready) return; const ph0 = lastPhase; lastPhase = ph2; S.phase = ph2;
+  if (S.wait && ph2 !== 'lobby'){ $('msg').textContent = 'Carrera en curso'; $('sub').textContent = 'Entrás en la próxima, quedate acá.'; big.disabled = true; $('res').style.display = 'none'; return; }
+  if (ph2 === 'lobby'){ $('msg').textContent = 'Esperando que larguen…'; $('sub').textContent = 'Tu caracol ya está en la salida'; big.disabled = true; big.textContent = '¡APRETÁ!'; $('res').style.display = 'none'; myTaps = 0; shown = 0; $('fill').style.width = '0'; $('cnt').textContent = ''; }
+  else if (ph2 === 'count'){ $('msg').textContent = '¡Preparate!'; $('sub').textContent = 'Cuando diga YA, apretá y apretá'; big.disabled = true; big.textContent = 'PREPARADO…'; $('res').style.display = 'none'; if (ph0 !== 'count') try { navigator.vibrate && navigator.vibrate(60); } catch(_){} }
+  else if (ph2 === 'race'){ if (ph0 !== 'race'){ try { navigator.vibrate && navigator.vibrate([40, 40, 40]); } catch(_){} } if (!S.place){ $('msg').textContent = '¡APRETÁ, APRETÁ, APRETÁ!'; big.disabled = false; big.textContent = '¡APRETÁ!'; } }
+  else if (ph2 === 'done'){ big.disabled = true; if (!S.place){ $('msg').textContent = 'Terminó la carrera'; $('sub').textContent = 'Esta vez no llegaste a la lechuga 🥬'; } }
+}
+function finish(d){ big.disabled = true; $('msg').textContent = '¡LLEGASTE!'; $('res').style.display = 'flex'; $('rm').textContent = ['🥇', '🥈', '🥉'][d.place - 1] || '🐌'; $('rt').textContent = d.place === 1 ? '¡GANASTE!' : 'Puesto ' + d.place; $('rs').textContent = d.time.toFixed(2) + ' s · ' + d.taps + ' apretadas'; try { navigator.vibrate && navigator.vibrate(d.place === 1 ? [100, 60, 100, 60, 300] : 200); } catch(_){} }
+function tap(){ if (!ready || big.disabled || !conn || !conn.open) return; myTaps++; $('cnt').textContent = myTaps + ' apretadas'; try { conn.send({t: 'tap'}); } catch(_){} try { navigator.vibrate && navigator.vibrate(8); } catch(_){} }
+const dn = e => { e.preventDefault(); big.classList.add('p'); tap(); }, up = e => { e.preventDefault(); big.classList.remove('p'); };
+big.addEventListener('pointerdown', dn); big.addEventListener('pointerup', up); big.addEventListener('pointercancel', up); big.addEventListener('pointerleave', up);
+document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
+$('join').onclick = () => { const n = $('name').value.trim(); $('join').disabled = true; $('join').textContent = 'Conectando…'; conectar(n); };
+/* animación del caracol propio */
+let t0 = performance.now(), lt = t0;
+(function loop(now){ requestAnimationFrame(loop); const dt = Math.min(.05, (now - lt) / 1000); lt = now; const prev = shown; shown += (S.pos - shown) * Math.min(1, dt * 10); const v = (shown - prev) / Math.max(dt, .001) / (9.6 / tapsTotal); spd += (Math.max(0, Math.min(1, v)) - spd) * Math.min(1, dt * 8);
+  sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, sn.width, sn.height); const W = sn.width, H = sn.height, x0 = 90, xf = W - 40, Sz = 44;
+  sc.strokeStyle = 'rgba(255,255,255,.35)'; sc.lineWidth = 4; sc.setLineDash([2, 8]); sc.beginPath(); sc.moveTo(x0 - 70, H - 36); sc.lineTo(xf + 30, H - 36); sc.stroke(); sc.setLineDash([]);
+  sc.strokeStyle = 'rgba(210,235,255,.3)'; sc.lineWidth = 7; sc.lineCap = 'round'; sc.beginPath(); sc.moveTo(x0 - 60, H - 38); sc.lineTo(x0 + shown * (xf - x0) - 40, H - 38); sc.stroke();
+  SNL.draw(sc, x0 + shown * (xf - x0) - Sz * .3, H - 38, Sz, {hue: S.hue, t: now / 1000, spd, ph});
+  $('fill').style.width = Math.round(S.pos * 100) + '%'; })(performance.now());
+</script>
+</body>
+</html>

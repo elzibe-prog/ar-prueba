@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tu lata · FATA</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#15121f;color:#fff;font-family:system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 12px;gap:8px;border:6px solid transparent;transition:border-color .15s}
+  #app.out{border-color:#ff4040}
+  header{display:flex;align-items:center;gap:10px;width:100%;max-width:520px}
+  header img{width:32px;height:32px;border-radius:6px}
+  header b{flex:1;font-size:14px;letter-spacing:.06em}
+  #st{font-size:12px;opacity:.75;text-align:center;min-height:16px;flex:none}
+  #sw{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:520px;flex:none}
+  #sw i{width:36px;height:36px;border-radius:50%;border:3px solid #ffffff33;display:block}
+  #sw i.on{border-color:#fff;transform:scale(1.15)}
+  .row{width:100%;max-width:520px;display:flex;align-items:center;gap:10px;font-size:12px;flex:none}
+  .row input{flex:1}
+  #tank{width:100%;max-width:520px;height:14px;background:#ffffff22;border-radius:8px;overflow:hidden;flex:none}
+  #tf{height:100%;width:100%;background:linear-gradient(90deg,#ff5a8a,#ffd23f);transition:width .25s}
+  #wrap{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:0;position:relative}
+  #spray{width:min(70vw,38vh);height:min(70vw,38vh);border-radius:50%;border:0;color:#fff;font-size:clamp(20px,6.5vw,32px);font-weight:900;background:radial-gradient(circle at 35% 30%,#ff7ca0,#d6275a);box-shadow:0 9px 0 #7d1233,0 16px 26px #0008;transition:transform .05s,box-shadow .05s;touch-action:none;line-height:1.1;padding:0}
+  #spray.p{transform:translateY(8px);box-shadow:0 1px 0 #7d1233,0 6px 12px #0008}
+  #spray.empty{background:radial-gradient(circle at 35% 30%,#777,#444);box-shadow:0 9px 0 #222}
+  #pad{display:none;position:absolute;inset:0;border:2px dashed #ffffff55;border-radius:16px;align-items:flex-start;justify-content:center;padding-top:8px;font-size:12px;opacity:.8}
+  #bar2{display:flex;gap:8px;width:100%;max-width:520px;flex:none;padding-bottom:6px}
+  #bar2 button{flex:1;height:40px;border-radius:12px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;font-size:14px}
+  .ov{position:fixed;inset:0;z-index:10;background:#15121f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+  .ov h2{margin:0;font-size:26px}
+  .ov button{font-size:20px;font-weight:900;border:0;border-radius:14px;padding:14px 26px;background:linear-gradient(90deg,#ff5a8a,#ffd23f);color:#201}
+</style>
+<script src="config.js"></script>
+<script src="peerjs.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <header><img src="fata-logo.png" alt="FATA"><b>GRAFITI · TU LATA</b><span id="nm" style="font-size:13px;font-weight:800"></span></header>
+  <div id="st">Conectando…</div>
+  <div id="sw"></div>
+  <div class="row"><span>Fino</span><input type="range" id="sz" min="0" max="100" value="35"><span>Ancho</span></div>
+  <div id="tank"><div id="tf"></div></div>
+  <div id="wrap"><button id="spray">MANTENÉ<br>PARA PINTAR</button><div id="pad">modo táctil: arrastrá el dedo acá</div></div>
+  <div class="row"><span>Giro total</span><input type="range" id="amp" min="25" max="90" value="50"><span id="ampv">50°</span></div>
+  <div id="bar2"><button id="bCen">🎯 Centrar</button><button id="bShake">🥫 Agitar</button></div>
+</div>
+<div class="ov" id="ovstart"><img src="fata-logo.png" width="64" height="64" style="border-radius:10px"><h2>🎨 Tu celu es la lata</h2><div style="opacity:.8;max-width:320px;line-height:1.5">1. Sostené el celu como si sacaras una foto a la pared<br>2. <b>Apuntá moviéndolo</b> hacia la pantalla<br>3. <b>Mantené el botón</b> para pintar<br>4. <b>Agitalo</b> para recargar la pintura</div><button id="go">ACTIVAR MOVIMIENTO</button><div id="ovn" style="opacity:.6;font-size:13px"></div></div>
+<div class="ov" id="ovmsg" style="display:none"><h2 id="ovt"></h2><div id="ovs" style="opacity:.8"></div></div>
+<script>
+const $ = id => document.getElementById(id), ID = new URLSearchParams(location.search).get('id'), D2R = Math.PI / 180;
+let peer = null, conn = null, ready = false, ci = 0, amp = GRAF.amplitudGrados || 50, tank = 1, spraying = false, sz = .35, hasSensor = false, padMode = false, out = false;
+let yaw0 = null, pit0 = null, cur = null, X = .5, Y = .5, tx = .5, ty = .5, lastT = 0, vel = 0, dirty = true, lastSend = 0;
+const cover = (t, s) => { $('ovt').textContent = t; $('ovs').textContent = s || ''; $('ovmsg').style.display = 'flex'; };
+/* paleta */
+GRAF.colores.forEach((c, i) => { const e = document.createElement('i'); e.style.background = c.h === null ? 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)' : `hsl(${c.h},${c.s}%,${c.l}%)`; e.title = c.n; e.onclick = () => pick(i); e.id = 'c' + i; $('sw').appendChild(e); });
+function pick(i){ ci = i; document.querySelectorAll('#sw i').forEach((e, k) => e.classList.toggle('on', k === i)); dirty = true; }
+pick(0);
+/* orientación → dirección hacia donde apunta la cámara trasera */
+function pointing(a, b, g){ const cz = Math.cos(a * D2R), sz_ = Math.sin(a * D2R), cx = Math.cos(b * D2R), sx = Math.sin(b * D2R), cy = Math.cos(g * D2R), sy = Math.sin(g * D2R);
+  const zx = cz * sy + sz_ * sx * cy, zy = sz_ * sy - cz * sx * cy, zz = cx * cy;       // eje Z del celu (sale de la pantalla) en el mundo
+  const px = -zx, py = -zy, pz = -zz; return {yaw: Math.atan2(px, py), pitch: Math.asin(Math.max(-1, Math.min(1, pz)))}; }
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+function onOri(e){
+  if (e.alpha == null || e.beta == null || e.gamma == null) return; hasSensor = true; cur = pointing(e.alpha, e.beta, e.gamma);
+  if (yaw0 === null) centrar();
+  const dy = wrap(cur.yaw - yaw0), dp = cur.pitch - pit0, spanX = amp * D2R, spanY = spanX * 9 / 16;
+  tx = .5 + dy / spanX; ty = .5 - dp / spanY;
+}
+function centrar(){ if (cur){ yaw0 = cur.yaw; pit0 = cur.pitch; } if (padMode){ tx = ty = .5; } try { navigator.vibrate && navigator.vibrate(25); } catch(_){} dirty = true; }
+/* sacudida (agitar la lata) */
+let lastShake = 0, prevMag = 0;
+function onMotion(e){ const a = e.accelerationIncludingGravity || e.acceleration; if (!a) return; const m = Math.hypot(a.x || 0, a.y || 0, a.z || 0), j = Math.abs(m - prevMag); prevMag = m; const now = performance.now(); if (j > 16 && now - lastShake > 170){ lastShake = now; doShake(); } }
+function doShake(){ if (!conn || !conn.open) return; try { conn.send({t: 'shake'}); } catch(_){} try { navigator.vibrate && navigator.vibrate(30); } catch(_){} const b = $('bShake'); b.style.background = '#ffd23f55'; setTimeout(() => b.style.background = '', 120); }
+$('bShake').onclick = doShake; $('bCen').onclick = centrar;
+/* modo táctil (si no hay sensores) */
+const pad = $('pad');
+function padMove(e){ const r = pad.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width; ty = (e.clientY - r.top) / r.height; dirty = true; }
+pad.addEventListener('pointerdown', e => { padMove(e); pad.setPointerCapture(e.pointerId); }); pad.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') padMove(e); });
+/* botón de pintar */
+const sp = $('spray');
+const dn = e => { e.preventDefault(); spraying = true; sp.classList.add('p'); dirty = true; try { sp.setPointerCapture(e.pointerId); } catch(_){} }, up = e => { e.preventDefault(); spraying = false; sp.classList.remove('p'); dirty = true; };
+sp.addEventListener('pointerdown', dn); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+$('sz').oninput = () => { sz = $('sz').value / 100; dirty = true; }; $('amp').oninput = () => { amp = +$('amp').value; $('ampv').textContent = amp + '°'; };
+document.addEventListener('contextmenu', e => e.preventDefault());
+/* envío ~60 Hz */
+setInterval(() => { if (!ready || !conn || !conn.open) return; const now = performance.now();
+  const dt = Math.min(.05, (now - (lastT || now)) / 1000); lastT = now; const a = 1 - Math.exp(-dt * (10 + Math.min(60, vel * 90))); const px = X, py = Y; X += (tx - X) * a; Y += (ty - Y) * a; vel = Math.hypot(X - px, Y - py) / Math.max(dt, .001);
+  out = X < 0 || X > 1 || Y < 0 || Y > 1; $('app').classList.toggle('out', out && (hasSensor || padMode));
+  if (spraying && tank > 0 && !out){ if (now - (window._vib || 0) > 140){ window._vib = now; try { navigator.vibrate && navigator.vibrate(10); } catch(_){} } }
+  if (dirty || now - lastSend > 120 || vel > .001){ lastSend = now; dirty = false; try { conn.send({t: 'a', x: +X.toFixed(4), y: +Y.toFixed(4), s: spraying ? 1 : 0, z: sz, c: ci}); } catch(_){} } }, 16);
+/* conexión */
+function conectar(){
+  if (!ID){ cover('Falta el código', 'Escaneá el QR de la pantalla.'); return; }
+  const srv = new URLSearchParams(location.search).get('srv'), opts = srv ? {host: srv.split(':')[0], port: +srv.split(':')[1], path: '/', secure: false} : undefined;
+  try { peer = new Peer(undefined, opts); } catch(e){ cover('No cargó la conexión', 'Revisá internet.'); return; }
+  peer.on('open', () => { conn = peer.connect(ID, {reliable: false}); conn.on('data', onData); conn.on('close', () => { if (ready){ ready = false; cover('Se cortó la conexión', 'Volvé a escanear el QR.'); } }); conn.on('error', () => {}); });
+  peer.on('error', e => { $('st').textContent = 'Sin conexión (' + e.type + ')'; });
+}
+function onData(d){
+  if (d.t === 'full'){ cover('La pared está llena 😅', 'Hay ' + d.max + ' latas pintando. Probá en un rato.'); try { conn.close(); } catch(_){} }
+  else if (d.t === 'hello'){ ready = true; ci = d.ci; pick(ci); $('nm').textContent = d.name; amp = d.amp || amp; $('amp').value = amp; $('ampv').textContent = amp + '°'; $('ovstart').style.display = 'none'; $('st').textContent = 'Apuntá hacia la pantalla y apretá para pintar'; setTimeout(checkSensor, 1800); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch(_){} }
+  else if (d.t === 'tank'){ tank = d.v; $('tf').style.width = Math.round(tank * 100) + '%'; sp.classList.toggle('empty', tank <= 0); sp.innerHTML = tank <= 0 ? '¡SIN PINTURA!<br>AGITÁ LA LATA' : 'MANTENÉ<br>PARA PINTAR'; }
+  else if (d.t === 'kick'){ ready = false; cover(d.why === 'host' ? 'Te sacaron de la pared' : 'Por inactividad te desconectamos', 'Escaneá de nuevo el QR para volver.'); try { conn.close(); } catch(_){} }
+}
+function checkSensor(){ if (!hasSensor){ padMode = true; pad.style.display = 'flex'; $('st').textContent = 'Sin sensor de movimiento: usá el recuadro táctil'; } }
+$('go').onclick = async () => {
+  $('go').disabled = true; $('go').textContent = 'Activando…';
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission){ const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') $('ovn').textContent = 'Sin permiso de movimiento: vas a usar el recuadro táctil.'; } } catch(e){}
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission(); } catch(e){}
+  addEventListener('deviceorientation', onOri); addEventListener('devicemotion', onMotion);
+  $('go').textContent = 'Conectando…'; conectar();
+};
+window.__cel = {get X(){ return X; }, get Y(){ return Y; }, pointing, centrar, get padMode(){ return padMode; }};
+</script>
+</body>
+</html>

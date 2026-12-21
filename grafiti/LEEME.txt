@@ -1,0 +1,20 @@
+GRAFITI CON EL CELU - FATA
+==========================
+Subir la carpeta "grafiti" al repo ar-prueba. Link: .../ar-prueba/grafiti/
+(HTTPS ya lo tiene GitHub Pages; hace falta para que el celu entregue el movimiento.)
+
+CÓMO FUNCIONA
+- La pantalla es la pared (hormigón, ladrillo, blanca o persiana). Muestra un QR.
+- Cada persona escanea, toca "ACTIVAR MOVIMIENTO" (en iPhone pide permiso: aceptar) y su celu es la lata:
+  * APUNTAR: sostené el celu como para sacarle una foto a la pared y movelo hacia donde querés pintar.
+    El trazo sigue la dirección de la cámara trasera. Al entrar se centra solo; si se corre, botón "Centrar".
+  * PINTAR: mantené apretado el botón grande. Soltás = deja de pintar. Si apuntás fuera de la pared, borde rojo y no pinta.
+  * COLOR: 10 colores + arcoíris. GROSOR: deslizador fino↔ancho.
+  * "Giro total": cuántos grados hay que girar el celu para recorrer toda la pared (menos = más sensible).
+  * AGITAR: la lata se vacía (~55 s de pintura continua). Agitá el celu como una lata de verdad para recargar (suena el cascabel).
+- Las gotas chorrean como en una pared real. Hasta 6 latas a la vez, cada una con su nombre y barra de pintura.
+- Si el celu no tiene sensores o no dio permiso: aparece un recuadro táctil para apuntar con el dedo.
+
+OPERADOR (teclas o botones abajo, se esconden solos)
+C borrar · W cambiar pared · S guardar foto (PNG con el logo FATA) · D demo sin celulares · Q mostrar/ocultar QR · F pantalla completa
+config.js: colores, duración de la pintura, giro total por defecto.

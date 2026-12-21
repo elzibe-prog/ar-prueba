@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafiti con el celu · FATA</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d0b14;color:#fff;font-family:system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #ov{pointer-events:none}
+  #inicio{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 40%,#2a2440,#0d0b14 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px}
+  #inicio h1{margin:0;font-size:clamp(26px,5.5vw,64px);letter-spacing:.12em}
+  #inicio p{margin:0;opacity:.8;max-width:640px;line-height:1.5;font-size:clamp(13px,1.6vw,19px)}
+  button{font:inherit;color:#fff;background:#ffffff22;border:1px solid #ffffff55;border-radius:10px;padding:8px 14px;cursor:pointer}
+  #btn{font-size:20px;font-weight:800;padding:16px 34px;background:linear-gradient(90deg,#ff5a8a,#ffd23f);color:#201;border:0}
+  #tools{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:20;display:none;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px 10px;background:#000a;border-radius:14px;max-width:96vw;transition:opacity .4s}
+  #chips{position:fixed;left:10px;top:10px;z-index:21;display:flex;gap:6px;flex-wrap:wrap;max-width:60vw}
+  .chip{background:#000a;border-radius:20px;padding:3px 9px;font-size:12px;display:flex;gap:6px;align-items:center}
+  .chip i{width:11px;height:11px;border-radius:50%;display:inline-block}
+  .chip button{padding:0 6px;font-size:11px}
+  #estado{position:fixed;left:8px;bottom:4px;font-size:10px;opacity:.5;z-index:21}
+  #url{position:fixed;left:8px;bottom:16px;font-size:10px;opacity:.3;z-index:21;max-width:60vw;word-break:break-all}
+</style>
+<script src="config.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+</head>
+<body>
+<canvas id="wall"></canvas><canvas id="paint"></canvas><canvas id="ov"></canvas>
+<div id="chips"></div>
+<div id="inicio"><h1>GRAFITI · CON EL CELU</h1><p>Tu celular es la lata de aerosol: <b>apuntá moviendo el celu</b> hacia la pantalla, <b>mantené apretado el botón</b> para pintar y <b>agitalo</b> para recargar la pintura.</p><button id="btn">EMPEZAR</button><p style="font-size:12px;opacity:.5">Operador: C = borrar · W = cambiar pared · S = guardar foto · D = demo sin celus · Q = mostrar/ocultar QR · F = pantalla completa</p></div>
+<div id="tools"><button id="bBorrar">🧽 Borrar</button><button id="bPared">🧱 Pared</button><button id="bGuardar">📷 Guardar foto</button><button id="bDemo">🤖 Demo</button><button id="bQr">QR</button><button id="bFs">⛶</button></div>
+<div id="url"></div><div id="estado"></div>
+<script>
+const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+const wall = $('wall'), wctx = wall.getContext('2d'), paint = $('paint'), pctx = paint.getContext('2d'), ov = $('ov'), octx = ov.getContext('2d');
+let W = 0, H = 0, dpr = 1, running = false, peer = null, wallType = 0, showQR = true, qrImg = null, demo = false;
+const logo = new Image(); logo.src = 'fata-logo.png';
+const MAX = Math.min(6, GRAF.maxCelus || 6), players = [], slots = Array(MAX).fill(null);
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const NAMES = ['Grafitero', 'Pibe', 'Tag', 'Stencil', 'Wild', 'Mural', 'Bomba', 'Piola'];
+
+/* ===== pared ===== */
+function resize(){ dpr = Math.min(2, devicePixelRatio || 1); const ow = W, oh = H; W = innerWidth; H = innerHeight;
+  let snap = null; if (ow && paint.width){ snap = document.createElement('canvas'); snap.width = paint.width; snap.height = paint.height; snap.getContext('2d').drawImage(paint, 0, 0); }
+  for (const c of [wall, paint, ov]){ c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0); wctx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (snap) pctx.drawImage(snap, 0, 0, W, H); drawWall(); initWet(); }
+addEventListener('resize', resize);
+const WALLS = ['Hormigón oscuro', 'Ladrillo', 'Pared blanca', 'Persiana de chapa'];
+function drawWall(){
+  const c = wctx, seed = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  if (wallType === 0){ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3a3a40'); g.addColorStop(1, '#25252a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++){ c.fillStyle = `rgba(${seed() < .5 ? '0,0,0' : '255,255,255'},${.02 + seed() * .05})`; c.beginPath(); c.arc(seed() * W, seed() * H, 1 + seed() * 28, 0, TAU); c.fill(); }
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 2; const T = H / 3; for (let x = 0; x < W + T; x += T * 1.7){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } for (let y = T; y < H; y += T){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } }
+  else if (wallType === 1){ c.fillStyle = '#2a1a15'; c.fillRect(0, 0, W, H); const bh = Math.max(26, H / 20), bw = bh * 2.4;
+    for (let r = 0; r * bh < H + bh; r++) for (let x = -(r % 2) * bw / 2; x < W; x += bw){ const v = seed(); c.fillStyle = `hsl(${12 + v * 10},${42 + v * 14}%,${30 + v * 14}%)`; c.fillRect(x + 2, r * bh + 2, bw - 4, bh - 4); for (let k = 0; k < 6; k++){ c.fillStyle = `rgba(0,0,0,${seed() * .12})`; c.fillRect(x + seed() * bw, r * bh + seed() * bh, 3 + seed() * 20, 2 + seed() * 6); } } }
+  else if (wallType === 2){ c.fillStyle = '#e9e6df'; c.fillRect(0, 0, W, H); for (let i = 0; i < 500; i++){ c.fillStyle = `rgba(${seed() < .5 ? '0,0,0' : '120,110,90'},${.01 + seed() * .03})`; c.beginPath(); c.arc(seed() * W, seed() * H, 1 + seed() * 30, 0, TAU); c.fill(); } }
+  else { c.fillStyle = '#6d7076'; c.fillRect(0, 0, W, H); const sh = Math.max(14, H / 40); for (let y = 0; y < H; y += sh){ const g = c.createLinearGradient(0, y, 0, y + sh); g.addColorStop(0, '#9aa0a8'); g.addColorStop(.5, '#6a6e75'); g.addColorStop(1, '#3d4046'); c.fillStyle = g; c.fillRect(0, y, W, sh - 1); } }
+  const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+}
+
+/* ===== pintura ===== */
+const CELL = 14; let wet = new Float32Array(1), gw = 1, gh = 1, drips = [], rainbow = 0;
+function initWet(){ gw = Math.ceil(W / CELL); gh = Math.ceil(H / CELL); wet = new Float32Array(gw * gh); }
+const colStr = (col, a, dl = 0) => col.h === null ? `hsla(${rainbow % 360},95%,56%,${a})` : `hsla(${col.h},${col.s}%,${clamp(col.l + dl, 0, 100)}%,${a})`;
+function spray(x, y, R, dens, col){
+  pctx.fillStyle = colStr(col, .5);
+  for (let i = 0; i < dens; i++){ const a = Math.random() * TAU, r = R * Math.sqrt(-2 * Math.log(1 - Math.random() * .999)) * .42, sz = .7 + Math.random() * 1.6; pctx.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, sz, sz); }
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  if (cx >= 0 && cy >= 0 && cx < gw && cy < gh){ const i = cy * gw + cx; wet[i] += dens * .7;
+    if (wet[i] > 320 && Math.random() < .06){ wet[i] -= 160; drips.push({x: x + (Math.random() - .5) * R * .5, y: y + R * .15, v: 50 + Math.random() * 60, w: 1.4 + Math.random() * 2.2, col: col.h === null ? {h: rainbow % 360, s: 95, l: 52} : col, len: 50 + Math.random() * 190, run: 0}); } }
+}
+function dripsStep(dt){
+  for (let i = drips.length - 1; i >= 0; i--){ const d = drips[i], dy = d.v * dt; d.run += dy; pctx.fillStyle = colStr(d.col, .9, -4); pctx.fillRect(d.x - d.w / 2, d.y, d.w, dy + 1); d.y += dy; d.v *= (1 - dt * 1.1);
+    if (d.v < 3 || d.run > d.len){ pctx.beginPath(); pctx.arc(d.x, d.y, d.w * .8, 0, TAU); pctx.fill(); drips.splice(i, 1); } }
+  for (let i = 0; i < wet.length; i++) wet[i] *= (1 - dt * .15);
+}
+
+/* ===== sonido ===== */
+let ac = null, hissG = null, hissSrc = null;
+function ensureAudio(){ if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; hissSrc = ac.createBufferSource(); hissSrc.buffer = b; hissSrc.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 5200; f.Q.value = .6; hissG = ac.createGain(); hissG.gain.value = 0; hissSrc.connect(f); f.connect(hissG); hissG.connect(ac.destination); hissSrc.start(); } catch(e){} } if (ac && ac.state === 'suspended') ac.resume(); }
+function rattle(){ if (!ac) return; for (let i = 0; i < 5; i++){ const t = ac.currentTime + i * .035 + Math.random() * .02, o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = 1800 + Math.random() * 1500; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .03); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .04); } }
+function sputter(){ if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 140; g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.001, t + .06); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .07); }
+
+/* ===== jugadores ===== */
+function mkPlayer(slot, conn, bot){
+  const p = {slot, conn: conn || null, bot: !!bot, name: NAMES[slot % NAMES.length] + ' ' + (slot + 1), x: .5, y: .5, tx: .5, ty: .5, px: null, py: null, on: false, sz: .35, ci: slot % 8, tank: 1, last: Date.now(), vis: false, out: false, spr: false, ph: rnd(0, 9)};
+  slots[slot] = p; players.push(p); chips(); return p;
+}
+function release(p){ const i = players.indexOf(p); if (i >= 0) players.splice(i, 1); if (slots[p.slot] === p) slots[p.slot] = null; chips(); }
+function kick(p, why){ try { p.conn && p.conn.open && p.conn.send({t: 'kick', why}); } catch(e){} release(p); const c = p.conn; setTimeout(() => { try { c && c.close(); } catch(e){} }, 400); }
+function chips(){ const el = $('chips'); el.innerHTML = ''; for (const p of players){ if (p.demo) continue; const col = GRAF.colores[p.ci], d = document.createElement('div'); d.className = 'chip'; d.innerHTML = '<i style="background:' + (col.h === null ? 'linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta)' : `hsl(${col.h},${col.s}%,${col.l}%)`) + '"></i>' + (p.bot ? '🤖 ' : '📱 ') + p.name; const b = document.createElement('button'); b.textContent = '✕'; b.onclick = () => kick(p, 'host'); d.appendChild(b); el.appendChild(d); } }
+function addPlayer(conn){
+  conn.on('open', () => {
+    const sl = slots.indexOf(null); if (sl < 0){ try { conn.send({t: 'full', max: MAX}); } catch(e){} setTimeout(() => { try { conn.close(); } catch(e){} }, 300); return; }
+    const p = mkPlayer(sl, conn); conn.send({t: 'hello', slot: sl, name: p.name, ci: p.ci, max: MAX, amp: GRAF.amplitudGrados});
+    conn.on('data', d => { if (!d) return; p.last = Date.now();
+      if (d.t === 'a'){ p.tx = clamp(d.x, -.2, 1.2); p.ty = clamp(d.y, -.2, 1.2); p.on = !!d.s; if (d.z != null) p.sz = clamp(d.z, 0, 1); if (d.c != null && GRAF.colores[d.c]) p.ci = d.c | 0; p.vis = true; }
+      else if (d.t === 'shake'){ if (p.tank < 1){ p.tank = Math.min(1, p.tank + (GRAF.pintura.agitar || .3)); } rattle(); try { conn.send({t: 'tank', v: p.tank}); } catch(e){} }
+      else if (d.t === 'name'){ p.name = String(d.n || '').slice(0, 14) || p.name; chips(); }
+      else if (d.t === 'bye'){ release(p); try { conn.close(); } catch(e){} } });
+    const bye = () => { if (slots[p.slot] === p) release(p); }; conn.on('close', bye); conn.on('error', bye);
+    chips();
+  });
+}
+function iniciarPeer(){
+  const id = 'gr-' + Math.random().toString(36).slice(2, 6), srv = new URLSearchParams(location.search).get('srv');
+  const opts = srv ? {host: srv.split(':')[0], port: +srv.split(':')[1], path: '/', secure: false} : undefined;
+  try { peer = new Peer(id, opts); } catch(e){ $('estado').textContent = 'No cargó PeerJS'; return; }
+  peer.on('open', pid => { const url = new URL('celu.html?id=' + pid + (srv ? '&srv=' + srv : ''), location.href).href; $('url').textContent = url;
+    try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); const svg = qr.createSvgTag(6, 0); const im = new Image(); im.onload = () => { qrImg = im; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); } catch(e){}
+    $('estado').textContent = 'Listo · ' + pid; });
+  peer.on('connection', addPlayer);
+  peer.on('error', e => { if (e.type === 'unavailable-id') iniciarPeer(); else $('estado').textContent = 'Sin conexión (' + e.type + '). Revisá internet.'; });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch(e){} });
+}
+setInterval(() => { for (const p of players){ try { p.conn && p.conn.open && p.conn.send({t: 'tank', v: p.tank}); } catch(e){} } const now = Date.now(); for (const p of players.slice()){ if (!p.bot && !p.demo && now - p.last > 20000) kick(p, 'idle'); } }, 400);
+
+/* ===== demo (celus virtuales) ===== */
+function setDemo(on){ demo = on; if (on){ for (let i = 0; i < 3; i++){ const sl = slots.indexOf(null); if (sl < 0) break; const p = mkPlayer(sl, null, true); p.demo = true; p.ci = [1, 7, 3][i]; p.name = 'demo ' + (i + 1); } chips(); } else { for (const p of players.slice()) if (p.demo) release(p); } $('bDemo').style.background = on ? '#fff' : ''; $('bDemo').style.color = on ? '#000' : ''; }
+function demoStep(t){ for (const p of players){ if (!p.demo) continue; const k = p.slot + 1; p.tx = .5 + .38 * Math.sin(t * .00031 * k + k * 1.7) * Math.cos(t * .00017 + k); p.ty = .5 + .32 * Math.sin(t * .00043 * (1 + k * .15) + k * 2.3); p.on = Math.sin(t * .0006 + k * 3) > -.35; p.vis = true; p.tank = 1; p.sz = .3 + .3 * Math.sin(t * .0003 + k); p.last = Date.now(); } }
+
+/* ===== bucle ===== */
+let last = performance.now(), hide = 0;
+function tick(now){
+  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(.05, (now - last) / 1000); last = now; rainbow = (rainbow + dt * 70) % 360; if (demo) demoStep(now);
+  const ref = Math.min(W, H); let spraying = 0;
+  octx.clearRect(0, 0, W, H);
+  for (const p of players){
+    const a = 1 - Math.exp(-dt * 22); p.x += (p.tx - p.x) * a; p.y += (p.ty - p.y) * a; const X = p.x * W, Y = p.y * H, col = GRAF.colores[p.ci] || GRAF.colores[0];
+    p.out = p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1; const can = p.on && !p.out && p.vis;
+    if (can){
+      if (p.tank > 0){
+        spraying++; p.tank = Math.max(0, p.tank - dt / (GRAF.pintura.duracionSeg || 55) * (.6 + p.sz));
+        const R = ref * (.016 + .1 * p.sz), dens = Math.round(34 + 70 * p.sz), dist = p.px === null ? 0 : Math.hypot(X - p.px, Y - p.py), steps = Math.max(1, Math.min(40, Math.ceil(dist / (R * .35))));
+        for (let i = 1; i <= steps; i++){ const k = i / steps; spray(p.px === null ? X : p.px + (X - p.px) * k, p.px === null ? Y : p.py + (Y - p.py) * k, R, Math.max(8, Math.round(dens / steps * (steps > 1 ? 1.6 : 1))), col); }
+        p.px = X; p.py = Y; p.spr = true;
+      } else { p.px = null; if (Math.random() < .08){ spray(X + rnd(-8, 8), Y + rnd(-8, 8), ref * .01, 3, col); sputter(); } }
+    } else { p.px = null; p.spr = false; }
+    // cursor: mira de la lata
+    if (p.vis){ const R = ref * (.016 + .1 * p.sz), c = col.h === null ? `hsl(${rainbow},95%,60%)` : `hsl(${col.h},${col.s}%,${Math.max(col.l, 45)}%)`; const cx = clamp(X, 6, W - 6), cy = clamp(Y, 6, H - 6);
+      octx.save(); octx.lineWidth = 2.5; octx.strokeStyle = p.out ? '#ff4040' : '#fff'; octx.globalAlpha = p.on ? 1 : .85; octx.beginPath(); octx.arc(cx, cy, Math.max(10, R * .55), 0, TAU); octx.stroke(); octx.strokeStyle = c; octx.lineWidth = 4; octx.beginPath(); octx.arc(cx, cy, Math.max(10, R * .55) + 4, 0, TAU); octx.stroke();
+      octx.beginPath(); octx.moveTo(cx - 5, cy); octx.lineTo(cx + 5, cy); octx.moveTo(cx, cy - 5); octx.lineTo(cx, cy + 5); octx.strokeStyle = '#fff'; octx.lineWidth = 1.5; octx.stroke();
+      octx.font = '700 13px system-ui'; octx.fillStyle = '#000a'; octx.textAlign = 'left'; const lab = p.name + (p.tank <= 0 ? ' · ¡sin pintura! agitá' : ''); octx.fillText(lab, cx + R * .6 + 12 + 1, cy - 9 + 1); octx.fillStyle = '#fff'; octx.fillText(lab, cx + R * .6 + 12, cy - 9);
+      octx.fillStyle = '#0008'; octx.fillRect(cx + R * .6 + 12, cy - 2, 54, 6); octx.fillStyle = p.tank > .2 ? c : '#ff4040'; octx.fillRect(cx + R * .6 + 12, cy - 2, 54 * p.tank, 6); octx.restore(); }
+  }
+  if (hissG) hissG.gain.setTargetAtTime(Math.min(.16, spraying * .07), ac.currentTime, .04);
+  dripsStep(dt);
+  // QR
+  if (showQR && qrImg){ const solo = players.filter(p => !p.demo).length === 0, s = solo ? Math.min(H * .5, W * .3) : H * .14, x = solo ? (W - s) / 2 : W - s - 14, y = solo ? (H - s) / 2 - 10 : 14; octx.save();
+    if (solo){ octx.fillStyle = 'rgba(15,12,25,.88)'; octx.fillRect(x - 26, y - 70, s + 52, s + 150); octx.strokeStyle = '#ffd23f'; octx.lineWidth = 3; octx.strokeRect(x - 26, y - 70, s + 52, s + 150); octx.fillStyle = '#ffd23f'; octx.font = `900 ${Math.min(24, s * .075)}px system-ui`; octx.textAlign = 'center'; octx.fillText('ESCANEÁ Y PINTÁ CON TU CELU', x + s / 2, y - 36); octx.fillStyle = '#fff'; octx.font = `600 ${Math.min(18, s * .06)}px system-ui`; octx.fillText('apuntá moviendo el celu · agitalo para recargar', x + s / 2, y + s + 44); }
+    octx.fillStyle = '#fff'; octx.fillRect(x - 6, y - 6, s + 12, s + 12); octx.drawImage(qrImg, x, y, s, s); if (!solo){ octx.fillStyle = '#fff'; octx.font = '600 12px system-ui'; octx.textAlign = 'center'; octx.fillText('sumate', x + s / 2, y + s + 18); } octx.restore(); }
+  if (logo.complete && logo.naturalWidth){ const ls = Math.min(70, H * .09); octx.globalAlpha = .9; octx.drawImage(logo, 14, H - ls - 14, ls, ls); octx.globalAlpha = 1; }
+}
+/* ===== operador ===== */
+const goFs = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); } catch(e){} };
+function borrar(){ pctx.clearRect(0, 0, W, H); drips = []; wet.fill(0); }
+function guardar(){ const o = document.createElement('canvas'); o.width = W * dpr; o.height = H * dpr; const c = o.getContext('2d'); c.drawImage(wall, 0, 0); c.drawImage(paint, 0, 0); if (logo.complete && logo.naturalWidth){ const ls = H * dpr * .1; c.globalAlpha = .9; c.drawImage(logo, 16 * dpr, o.height - ls - 16 * dpr, ls, ls); } const a = document.createElement('a'); a.download = 'grafiti-fata-' + Date.now() + '.png'; a.href = o.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); }
+$('bBorrar').onclick = borrar; $('bPared').onclick = () => { wallType = (wallType + 1) % WALLS.length; drawWall(); }; $('bGuardar').onclick = guardar; $('bDemo').onclick = () => setDemo(!demo); $('bQr').onclick = () => { showQR = !showQR; }; $('bFs').onclick = goFs;
+addEventListener('keydown', e => { if (!running) return; const k = e.key.toLowerCase(); if (k === 'c') borrar(); else if (k === 'w') $('bPared').click(); else if (k === 's') guardar(); else if (k === 'd') setDemo(!demo); else if (k === 'q') showQR = !showQR; else if (k === 'f') goFs(); });
+let tT = 0; const showTools = () => { $('tools').style.opacity = 1; clearTimeout(tT); tT = setTimeout(() => { $('tools').style.opacity = 0; }, 4000); }; addEventListener('mousemove', showTools); addEventListener('pointerdown', showTools);
+$('btn').onclick = () => { ensureAudio(); running = true; $('inicio').remove(); $('tools').style.display = 'flex'; resize(); iniciarPeer(); showTools(); };
+resize(); requestAnimationFrame(tick);
+window.__g = {players, setDemo, borrar, get running(){ return running; }};
+</script>
+</body>
+</html>
